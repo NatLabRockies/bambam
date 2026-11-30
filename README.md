@@ -88,8 +88,8 @@ $ RUST_LOG=info ./rust/target/release/bambam --config-file configuration/boulder
 
 - [x] Python API
 - [ ] R API
-- [ ] OvertureMaps network import
-- [ ] methodological improvements for walk/bike/drive realism
+- [x] OvertureMaps network import
+- [x] methodological improvements for walk/bike/drive realism
 - [x] transit-mode travel using GTFS Schedule data networks
 - [x] multimodal route planning
 
