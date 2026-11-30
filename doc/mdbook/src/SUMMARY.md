@@ -11,4 +11,5 @@
 - [Congestion Imputation](./congestion.md)
 - [OpenStreetMap PBF Import](./osm.md)
 - [Post-Processing Opportunities with the Eval Plugin](./eval_plugin.md)
+- [Multimodal Routing Constraints](./multimodal.md)
 - [Developers](./dev.md)
