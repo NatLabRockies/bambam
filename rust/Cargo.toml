@@ -89,9 +89,8 @@ serde_bytes = { version = "0.11.19" }
 serde_json = { version = "1.0" }
 serde_with = { version = "3.0", features = ["chrono_0_4"] }
 shapefile = { version = "0.7.0", features = ["geo-types"] }
-skiplist = "0.5.1"
 tempfile = "3.27.0"
-thiserror = "2.0.17"
+thiserror = "2.0.21"
 tokio = "1.52.3"
 toml = { version = "1.2.3+spec-1.1.0" }
 uom = { version = "=0.38.0", features = ["serde"] }

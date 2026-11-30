@@ -1,7 +1,4 @@
-use std::ops::Bound;
-
 use chrono::NaiveTime;
-use skiplist::OrderedSkipList;
 
 use crate::util::zone::ZoneSchedule;
 
@@ -30,10 +27,11 @@ pub enum ZonalRelation {
         dst_zone_id: ZoneId,
         schedule: ZoneSchedule,
     },
-    /// relation to a zone (possibly a self-loop) with multiple time window constraints.
+    /// relation to a zone (possibly a self-loop) with multiple time window constraints,
+    /// stored in sorted order.
     ToZoneMultipleSchedules {
         dst_zone_id: ZoneId,
-        schedules: OrderedSkipList<ZoneSchedule>,
+        schedules: Vec<ZoneSchedule>,
     },
 }
 
@@ -55,11 +53,10 @@ impl ZonalRelation {
             Self::ToZone { .. } => true,
             Self::ToZoneScheduled { schedule, .. } => schedule.contains(current_time),
             Self::ToZoneMultipleSchedules { schedules, .. } => {
-                let query = Bound::Included(&ZoneSchedule::query(*current_time));
-                match schedules.lower_bound(query) {
-                    Some(schedule) => schedule.contains(current_time),
-                    None => false,
-                }
+                let idx = schedules.partition_point(|s| s.end_time <= *current_time);
+                schedules
+                    .get(idx)
+                    .is_some_and(|schedule| schedule.contains(current_time))
             }
         }
     }
@@ -78,13 +75,18 @@ impl ZonalRelation {
                 dst_zone_id,
                 schedule: prev_schedule,
             } => {
+                let mut schedules = vec![prev_schedule.clone(), schedule];
+                schedules.sort();
+                schedules.dedup();
                 *self = Self::ToZoneMultipleSchedules {
                     dst_zone_id: dst_zone_id.clone(),
-                    schedules: OrderedSkipList::from_iter([prev_schedule.clone(), schedule]),
+                    schedules,
                 };
             }
             ZonalRelation::ToZoneMultipleSchedules { schedules, .. } => {
-                schedules.insert(schedule);
+                if let Err(idx) = schedules.binary_search(&schedule) {
+                    schedules.insert(idx, schedule);
+                }
             }
         }
     }
@@ -128,5 +130,45 @@ impl std::fmt::Display for ZonalRelation {
         // use the debug implementation
         let s = format!("{self:?}");
         write!(f, "{s}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::NaiveTime;
+
+    use super::*;
+
+    fn hms(h: u32, m: u32, s: u32) -> NaiveTime {
+        NaiveTime::from_hms_opt(h, m, s).unwrap()
+    }
+
+    #[test]
+    fn test_multiple_schedules_valid_time() {
+        let dst = ZoneId::try_from("agency-feed-date-zone_a").unwrap();
+        let mut rel = ZonalRelation::ToZoneScheduled {
+            dst_zone_id: dst,
+            schedule: ZoneSchedule::new(hms(12, 0, 0), hms(14, 0, 0)),
+        };
+        // Insert an earlier schedule out of order and a later schedule
+        rel.add_schedule(ZoneSchedule::new(hms(8, 0, 0), hms(10, 0, 0)));
+        rel.add_schedule(ZoneSchedule::new(hms(16, 0, 0), hms(18, 0, 0)));
+
+        // Before all windows
+        assert!(!rel.valid_time(&hms(7, 59, 59)));
+        // First window [08:00, 10:00)
+        assert!(rel.valid_time(&hms(8, 0, 0)));
+        assert!(rel.valid_time(&hms(9, 30, 0)));
+        assert!(!rel.valid_time(&hms(10, 0, 0)));
+        // Gap between windows
+        assert!(!rel.valid_time(&hms(11, 0, 0)));
+        // Second window [12:00, 14:00)
+        assert!(rel.valid_time(&hms(12, 0, 0)));
+        assert!(!rel.valid_time(&hms(14, 0, 0)));
+        // Third window [16:00, 18:00)
+        assert!(rel.valid_time(&hms(17, 0, 0)));
+        // After all windows
+        assert!(!rel.valid_time(&hms(18, 0, 0)));
+        assert!(!rel.valid_time(&hms(20, 0, 0)));
     }
 }

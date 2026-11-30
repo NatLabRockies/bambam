@@ -25,7 +25,6 @@ regex = { workspace = true }
 routee-compass-core = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-skiplist = { workspace = true }
 thiserror = { workspace = true }
 uom = { workspace = true }
 zip = { workspace = true }
