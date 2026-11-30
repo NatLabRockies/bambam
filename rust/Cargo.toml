@@ -93,6 +93,6 @@ skiplist = "0.5.1"
 tempfile = "3.27.0"
 thiserror = "2.0.17"
 tokio = "1.52.3"
-toml = { version = "0.9.8" }
+toml = { version = "1.2.3+spec-1.1.0" }
 uom = { version = "=0.38.0", features = ["serde"] }
-zip = "5.1.1"
+zip = "9.9.0"
