@@ -109,14 +109,15 @@ impl OpportunityRowId {
         match self {
             OpportunityRowId::OriginVertex(_) => {
                 let point = self.get_vertex_point(si.graph.clone())?.convert();
-                Ok(point.envelope())
+                Ok(AABB::from_point(point))
             }
             OpportunityRowId::DestinationVertex(_) => {
                 let point = self.get_vertex_point(si.graph.clone())?.convert();
-                Ok(point.envelope())
+                Ok(AABB::from_point(point))
             }
             OpportunityRowId::Edge(..) => {
-                let linestring = self.get_edge_linestring(si.map_model.clone())?.convert();
+                let linestring: geo::LineString<f64> =
+                    self.get_edge_linestring(si.map_model.clone())?.convert();
                 Ok(linestring.envelope())
             }
         }

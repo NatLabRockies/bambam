@@ -256,7 +256,7 @@ pub fn compute_edge_poi_and_traffic_densities(
             let mut opp_sum = 0.0;
             let mut tc_sum = 0.0;
 
-            for pt in rtree.locate_in_envelope(&env) {
+            for pt in rtree.locate_in_envelope(env) {
                 let pt_m = projector.project_coord(Coord {
                     x: pt.lon,
                     y: pt.lat,
@@ -299,7 +299,7 @@ pub fn compute_edge_poi_and_traffic_densities(
             let mut opp_sum = 0.0;
             let mut tc_sum = 0.0;
 
-            for pt in rtree.locate_in_envelope(&env) {
+            for pt in rtree.locate_in_envelope(env) {
                 let pt_3857 = lonlat_to_epsg3857(Coord {
                     x: pt.lon,
                     y: pt.lat,

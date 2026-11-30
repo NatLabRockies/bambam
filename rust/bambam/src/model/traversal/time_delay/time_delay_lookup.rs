@@ -44,7 +44,7 @@ impl TimeDelayLookup {
             geo_utils::get_centroid_as_envelope(geometry);
         let result = envelope_option.and_then(|envelope| {
             self.lookup
-                .locate_in_envelope_intersecting(&envelope)
+                .locate_in_envelope_intersecting(envelope)
                 .next()
                 .map(|t| t.time)
         });
@@ -69,7 +69,7 @@ impl TimeDelayLookup {
         let time = envelope_option.and_then(|envelope| {
             let values = self
                 .lookup
-                .locate_in_envelope_intersecting(&envelope)
+                .locate_in_envelope_intersecting(envelope)
                 .map(|record| record.time)
                 .collect();
             self.config.aggregation.apply(values)

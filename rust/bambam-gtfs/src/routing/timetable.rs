@@ -557,7 +557,7 @@ impl RaptorTimetable {
     pub fn nearest_place_timezone(&self, coord: Coord) -> Option<Tz> {
         if let Some(nearest) = self
             .place_spatial_index
-            .nearest_neighbor(&[coord.lon, coord.lat])
+            .nearest_neighbor([coord.lon, coord.lat])
         {
             if let Some(tz) = self.place_timezone(nearest.place_idx) {
                 return Some(tz);
@@ -793,7 +793,7 @@ impl RaptorTimetable {
                 AABB::from_corners([bbox.min_lon, bbox.min_lat], [bbox.max_lon, bbox.max_lat]);
             let mut results: Vec<PlaceIdx> = self
                 .place_spatial_index
-                .locate_in_envelope_intersecting(&envelope)
+                .locate_in_envelope_intersecting(envelope)
                 .map(|e| e.place_idx)
                 .collect();
             results.sort_unstable();

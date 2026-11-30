@@ -117,7 +117,7 @@ pub fn attach_infrastructure_to_vertices<I: ImportInfrastructure>(
         );
 
         let nearest = rtree
-            .locate_in_envelope(&envelope)
+            .locate_in_envelope(envelope)
             .filter_map(|node| {
                 let dist_m = Haversine.distance(pt, node.point) as f64;
                 if dist_m <= max_distance_meters {

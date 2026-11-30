@@ -154,7 +154,7 @@ pub fn compute_edge_census_densities(
     );
 
     let candidates: Vec<&CensusPolygonEntry> =
-        census_rtree.locate_in_envelope_intersecting(&env).collect();
+        census_rtree.locate_in_envelope_intersecting(env).collect();
     if candidates.is_empty() {
         return (0.0, 0.0);
     }
@@ -595,11 +595,14 @@ fn load_census_shapefile(
 
     let mut out = Vec::new();
     for (idx, (shape, record)) in rows.into_iter().enumerate() {
-        let mp: MultiPolygon<f64> = match shape {
-            shapefile::Shape::Polygon(p) => p.into(),
-            shapefile::Shape::PolygonM(p) => p.into(),
-            shapefile::Shape::PolygonZ(p) => p.into(),
-            _ => continue,
+        let Some(mp) = shapefile_multipolygon(shape).map_err(|e| {
+            CongestionError::SpatialFeature(format!(
+                "failed converting polygon at record {idx} in Census shapefile '{}': {e}",
+                path.display()
+            ))
+        })?
+        else {
+            continue;
         };
         let Some(rect) = mp.bounding_rect() else {
             continue;
@@ -625,6 +628,17 @@ fn load_census_shapefile(
         });
     }
     Ok(out)
+}
+
+fn shapefile_multipolygon(
+    shape: shapefile::Shape,
+) -> Result<Option<MultiPolygon<f64>>, shapefile::Error> {
+    match shape {
+        shapefile::Shape::Polygon(p) => p.try_into().map(Some),
+        shapefile::Shape::PolygonM(p) => p.try_into().map(Some),
+        shapefile::Shape::PolygonZ(p) => p.try_into().map(Some),
+        _ => Ok(None),
+    }
 }
 
 /// Extracts a numeric (`f64`) attribute value from a dBase shapefile record by field name.
@@ -895,6 +909,35 @@ mod tests {
     use super::*;
     use crate::taxonomy::CongestionRoadClass;
     use geo::LineString;
+
+    #[test]
+    fn shapefile_polygon_conversion_preserves_geometry_and_reports_invalid_rings() {
+        let points = vec![
+            shapefile::Point::new(0.0, 0.0),
+            shapefile::Point::new(0.0, 2.0),
+            shapefile::Point::new(2.0, 2.0),
+            shapefile::Point::new(2.0, 0.0),
+        ];
+        let polygon = shapefile::Polygon::new(shapefile::PolygonRing::Outer(points.clone()));
+        let converted = shapefile_multipolygon(shapefile::Shape::Polygon(polygon))
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            converted.bounding_rect().unwrap(),
+            Rect::new(Coord { x: 0.0, y: 0.0 }, Coord { x: 2.0, y: 2.0 })
+        );
+
+        let invalid = shapefile::Polygon::new(shapefile::PolygonRing::Inner(points));
+        assert!(matches!(
+            shapefile_multipolygon(shapefile::Shape::Polygon(invalid)),
+            Err(shapefile::Error::OrphanedInnerRing)
+        ));
+        assert!(
+            shapefile_multipolygon(shapefile::Shape::Point(shapefile::Point::new(0.0, 0.0)))
+                .unwrap()
+                .is_none()
+        );
+    }
 
     #[test]
     fn test_normalize_geoid_and_census_lookup() {
