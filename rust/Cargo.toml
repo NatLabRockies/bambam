@@ -92,6 +92,6 @@ shapefile = { version = "0.7.0", features = ["geo-types"] }
 tempfile = "3.27.0"
 thiserror = "2.0.21"
 tokio = "1.52.3"
-toml = { version = "1.2.3+spec-1.1.0" }
+toml = { version = "1.2.3" }
 uom = { version = "=0.38.0", features = ["serde"] }
 zip = "9.9.0"
