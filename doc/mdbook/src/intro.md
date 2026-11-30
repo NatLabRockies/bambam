@@ -1,71 +1,47 @@
 # Introduction
 
-The **Behavior and Advanced Mobility Big Access Model (BAMBAM)** is a scalable mobility access modeling toolkit built on top of [RouteE Compass](https://github.com/nlr/routee-compass), an energy-aware route planner written in Rust.
+The **Behavior and Advanced Mobility Big Access Model (BAMBAM)** is a scalable mobility access modeling platform built on [RouteE Compass](https://github.com/nlr/routee-compass). It evaluates how easily people across a region can reach destinations—such as jobs, healthcare, food, retail, services, and entertainment—within given travel time budgets across multiple transportation modes.
 
-At its simplest, BAMBAM builds a multimodal road network (**walk**, **bike**, and **drive**) for a geographic extent using default configurations and runs an access study across a spatial grid of origins.
+## What happens in an access study?
 
-## How a Simple Access Study Works
+At a high level, BAMBAM takes a road network and a study region, divides the study region into a spatial grid of origins, simulates travel outward from each grid cell by **walk**, **bike**, and **drive**, and counts the reachable destinations at different travel-time thresholds.
 
-A standard BAMBAM workflow consists of two main phases:
+### 1. Grid Generation
+Rather than evaluating access from arbitrary points, BAMBAM tessellates the study area into a regular spatial grid—by default, **H3 resolution 8** hexagonal cells (each covering approximately \\(0.74\text{ km}^2\\)). Population data from the U.S. Census American Community Survey (ACS) is spatially apportioned to each grid cell based on areal overlap, allowing accessibility metrics to be weighted by the population they serve.
 
-1. **Building the Network Dataset**: Importing road segments, connectors, and infrastructure for a buffered geographic region, filtering them into mode-specific networks (`walk/`, `bike/`, `drive/`), and generating a default `bambam.toml` model configuration file.
-2. **Running the Access Model**: Loading `bambam.toml` (via the `bambam` CLI or the Python `BambamRunner` interface) and passing a query with an interior study `extent` to compute travel-time isochrones and reachable opportunities across a spatial grid.
+### 2. Mode Expansion
+From the centroid of each grid cell, BAMBAM evaluates travel across multiple modes (**walk**, **bike**, and **drive**). Each mode is governed by realistic trip-chaining and travel rules:
+- **Walking and Biking** trips travel directly on links accessible to pedestrians or cyclists.
+- **Driving** trips can begin with a short walk leg (e.g., walking from an origin to a parked vehicle) before transitioning onto the drivable road network.
 
----
+### 3. Map Matching
+Grid cell centroids rarely fall directly on a roadway centerline. Before routing begins, BAMBAM snaps each origin to the nearest network link permitted for that mode within a spatial tolerance (about \\(0.53\text{ km}\\), matching the characteristic edge length of an H3 resolution 8 hexagon).
 
-## Why the Network Extent Must Be Buffered (The 40-Mile Rule)
+### 4. Constrained Tree Search
+For each origin and travel mode, BAMBAM searches outward across the transportation network to build a **minimum-travel-time tree** up to a maximum travel-time budget \\(T_{\max}\\) (by default, \\(T_{\max} = 40\text{ minutes}\\)).
+- Link travel times are computed from link distances and modal speeds (fixed speeds for walking at \\(5\text{ km/h}\\) and cycling at \\(16\text{ km/h}\\), and roadway speed limits or congested operating speeds for driving).
+- Any branch of the search terminates once its cumulative travel time exceeds \\(T_{\max}\\).
 
-When setting up an access study, you work with **two distinct geographic extents**:
+> **Note on Network Buffering:** Because a 40-minute drive on highways can cover up to 40 miles, the underlying road network should extend at least 40 miles beyond the boundary of the study grid so trips near the edge of the study area are not artificially cut off.
 
-- **Network Extent** (e.g., `query/denver_470_buffer.txt`): The larger bounding polygon used when downloading and building the road network.
-- **Query / Grid Extent** (e.g., `query/denver_470_extent.json` or `query/denver_extent.json`): The interior study region where BAMBAM generates grid cell origins.
+### 5. Travel-Time Binning
+Rather than reporting only a single 40-minute total, BAMBAM partitions the reached network into cumulative travel-time intervals—by default, **\\(10, 20, 30,\text{ and }40\text{ minutes}\\)**. For a time bin \\(b \in \\{10, 20, 30, 40\\}\\), the reachable set includes all network locations reachable from origin \\(i\\) by mode \\(m\\) in travel time \\(t_{ij}^m \le b\\).
 
-By default, BAMBAM searches outward from every grid cell origin for up to **40 minutes** of travel time (`time_limit = 40.0` minutes) across each mode. At highway speeds (~60 mph), a 40-minute drive from a grid cell near the boundary of your study area can reach destinations up to **40 miles** outside the grid extent.
+### 6. Isochrones
+For each travel-time bin, BAMBAM constructs an **isochrone**—a polygon representing the geographic watershed reachable within \\(10, 20, 30,\text{ or }40\text{ minutes}\\). Points are sampled at regular intervals along all reached roadway geometries within that time threshold, and a concave hull is fit around them to capture the shape of the travel shed.
 
-> **Important:** Always make your imported **network extent** larger than your **query grid extent** by **at least 40 miles** in all directions. Without this buffer, searches starting near the edge of your study grid will hit the artificial boundary of the road network, truncating isochrones and undercounting reachable opportunities (boundary effects).
+### 7. Opportunities
+Finally, BAMBAM measures cumulative opportunity access within each travel-time bin. Employment and point-of-interest locations (such as U.S. Census LODES workplace employment records categorized by NAICS industry sector into **jobs**, **retail**, **healthcare**, **food**, **services**, and **entertainment**) are associated with the transportation network. For each origin \\(i\\), mode \\(m\\), activity type \\(k\\), and time threshold \\(b\\), BAMBAM sums the reachable opportunities:
 
-For example, in the repository's `query/` directory:
-- `query/denver_470_buffer.txt` defines the buffered polygon (`POLYGON ((-105.529175 39.287546, -104.436035 39.287546, -104.436035 40.191463, -105.529175 40.191463, -105.529175 39.287546))`) used to import the road network.
-- `query/denver_470_extent.json` (or `query/denver_extent.json`) defines the smaller interior polygon used as the query input to generate the H3 study grid.
+\\[A_{i,m,k}(b) = \sum_{j : t_{ij}^m \le b} O_{j,k}\\]
 
----
-
-## What Happens During a BAMBAM Run
-
-When you run BAMBAM with the generated `bambam.toml` configuration and a grid extent query, the RouteE Compass execution pipeline performs the following steps:
-
-### 1. Input Plugins: Grid Generation & Mode Expansion
-Before any routing searches execute, BAMBAM's input plugins expand your single `{ "extent": "POLYGON ((...))" }` query into individual routing requests:
-- **`grid` Input Plugin**: Discretizes the query `extent` WKT polygon into **H3 resolution 8** hexagonal grid cells (~0.74 $\text{km}^2$ per cell). It also downloads US Census American Community Survey (ACS 5-year) tract population counts (`B01001_001E`) and area-weights them onto each H3 cell.
-- **`trip_modes` Input Plugin**: Expands each grid cell into three modal search queries (`walk`, `bike`, and `drive`), applying a shared 40-minute `time_limit` and mode-specific multimodal constraints:
-  - **`walk`**: Walking only (`allowed_modes = ["walk"]`).
-  - **`bike`**: Biking only (`allowed_modes = ["bike"]`).
-  - **`drive`**: Driving, or walking up to 0.5 km on the first leg to reach the road network before driving (`exact_sequences = [["drive"], ["walk", "drive"]]`).
-
-### 2. Graph Traversal & Shortest-Path Tree Search
-For every `(grid_id, trip_mode)` request:
-- **Map Matching**: The grid cell centroid (`origin_x`, `origin_y`) is snapped to the nearest valid edge in that mode's edge list within a tolerance of `0.531 km` (the average edge length of an H3 resolution 8 hexagon).
-- **Constrained Tree Search**: BAMBAM builds a shortest-path tree outward from the origin over the multimodal graph (`walk/edges-compass.csv.gz`, `bike/edges-compass.csv.gz`, `drive/edges-compass.csv.gz`) using time-optimal routing (`cost.weights.trip_time = 1.0`):
-  - **Walk traversal**: Fixed speed of `5.0 kph`.
-  - **Bike traversal**: Fixed speed of `16.0 kph`.
-  - **Drive traversal**: Per-edge speed lookup from `drive/edges-speeds-mph-enumerated.txt.gz`.
-- Search expansion terminates along any branch once accumulated `trip_time` reaches `40.0` minutes (or if the tree reaches the safety cap of `1,000,000` edges).
-
-### 3. Output Plugins: Binning, Isochrones, & Opportunities
-Once the search tree is constructed for a grid cell and mode, BAMBAM's output plugins aggregate the results into travel-time bins of **10, 20, 30, and 40 minutes**:
-- **`bambam` Output Plugin**: Configures aggregate time binning (`[10, 20, 30, 40]` minutes) and parameters for downstream plugins.
-- **`isochrone` Output Plugin**: Samples points along reached road geometries every `100 meters` (`linestring_stride`) within each time bin, computes a **concave hull** polygon (`concavity = 1.2`), and serializes the resulting isochrone geometry as Well-Known Binary (`wkb`).
-- **`opportunity` Output Plugin**: Downloads job and activity counts from the US Census **LODES** (LEHD Origin-Destination Employment Statistics) dataset, maps NAICS industry sectors (`CNS01`–`CNS20`) into six activity categories (`entertainment`, `food`, `retail`, `healthcare`, `services`, and `jobs`), spatially attaches them to network vertices, and sums the opportunities reachable within the 10-, 20-, 30-, and 40-minute bins.
-
-### 4. Output Persistence
-Finally, BAMBAM writes the aggregated study results:
-- **`result.csv`**: A flat table with one row per `(grid_id, mode)` containing origin coordinates, search runtime statistics, total study-area opportunities, cumulative opportunities reached at 10, 20, 30, and 40 minutes (`opps_<activity>_<bin>`), and WKB isochrones (`isochrone_10`, `isochrone_20`, `isochrone_30`, `isochrone_40`).
-- **`result.json`**: Full structured JSON output for each query row.
+where \\(O_{j,k}\\) is the number of opportunities of type \\(k\\) at destination \\(j\\). The resulting table gives a complete picture of multimodal access across the study region.
 
 ---
 
-## Next Steps
+## Try It Out
 
-Choose your preferred workflow to run this simple access study:
+The next two chapters show how to build a default network and run this simple access study:
 - [Running a Simple Access Study in the Command Line](./cli_simple.md)
 - [Running a Simple Access Study from Python](./py_simple.md)
+

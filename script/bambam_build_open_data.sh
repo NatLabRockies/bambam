@@ -61,11 +61,13 @@ Usage: $(basename "$0") [OPTIONS]
 Required arguments:
   -e, --extent-file <FILE>        WKT extent file (e.g., us-all-wkt.txt)
   -o, --output-dir <DIR>          Output network directory (e.g., /scratch/\$USER/us_network)
-  -m, --gtfs-manifest <FILE>      Mobility Data Catalog CSV file for GTFS download
-  -r, --ref-network-dir <DIR>     Reference road network directory (e.g., TomTom Compass dataset)
+
+Stage-dependent arguments:
+  -m, --gtfs-manifest <FILE>      Mobility Data Catalog CSV file (required for 'gtfs-download')
+  -r, --ref-network-dir <DIR>     Reference road network directory (required for 'calibrate')
+  -s, --ref-speeds-dir <DIR>      Directory with reference time-bin speed files (defaults to --ref-network-dir)
 
 Optional arguments:
-  -s, --ref-speeds-dir <DIR>      Directory with reference time-bin speed files (defaults to --ref-network-dir)
   -d, --subdivision-name <NAME>   Optional state/subdivision filter for GTFS download (e.g., "Colorado")
       --local-omf-dir <DIR>       Optional local Overture Maps Parquet directory to avoid S3 downloads
       --repo-root <DIR>           Path to bambam repository root (default: ${REPO_ROOT})
@@ -186,20 +188,6 @@ CONGESTION_CONFIG="${CONGESTION_CONFIG:-${REPO_ROOT}/configuration/bambam-conges
 # Default REF_SPEEDS_DIR to REF_NETWORK_DIR if not separately provided
 REF_SPEEDS_DIR="${REF_SPEEDS_DIR:-${REF_NETWORK_DIR}}"
 
-# Validate required arguments
-MISSING=0
-for var_name in EXTENT_FILE OUTPUT_DIR GTFS_MANIFEST REF_NETWORK_DIR; do
-    if [[ -z "${!var_name}" ]]; then
-        echo "Error: Missing required argument ${var_name}" >&2
-        MISSING=1
-    fi
-done
-if [[ "${MISSING}" -eq 1 ]]; then
-    echo "" >&2
-    usage >&2
-    exit 1
-fi
-
 if [[ -n "${FROM_STAGE}" && -n "${AFTER_STAGE}" ]]; then
     echo "Error: Cannot specify both --from-stage and --after-stage" >&2
     exit 1
@@ -232,15 +220,47 @@ if [[ "${START_STAGE_IDX}" -gt "${END_STAGE_IDX}" ]]; then
     exit 1
 fi
 
+stage_in_range() {
+    local idx
+    idx="$(stage_index "$1")"
+    [[ "${idx}" -ge "${START_STAGE_IDX}" && "${idx}" -le "${END_STAGE_IDX}" ]]
+}
+
+# Validate required arguments
+MISSING=0
+for var_name in EXTENT_FILE OUTPUT_DIR; do
+    if [[ -z "${!var_name}" ]]; then
+        echo "Error: Missing required argument ${var_name}" >&2
+        MISSING=1
+    fi
+done
+if stage_in_range "gtfs-download" && [[ -z "${GTFS_MANIFEST}" ]]; then
+    echo "Error: Missing required argument GTFS_MANIFEST (--gtfs-manifest) for stage 'gtfs-download'" >&2
+    MISSING=1
+fi
+if stage_in_range "calibrate" && [[ -z "${REF_NETWORK_DIR}" ]]; then
+    echo "Error: Missing required argument REF_NETWORK_DIR (--ref-network-dir) for stage 'calibrate'" >&2
+    MISSING=1
+fi
+if [[ "${MISSING}" -eq 1 ]]; then
+    echo "" >&2
+    usage >&2
+    exit 1
+fi
+
 # Validate input files/directories exist before resolving to absolute paths
-for file_var in EXTENT_FILE GTFS_MANIFEST NETWORK_CONFIG CONGESTION_CONFIG; do
+for file_var in EXTENT_FILE NETWORK_CONFIG CONGESTION_CONFIG; do
     if [[ ! -f "${!file_var}" ]]; then
         echo "Error: ${file_var} file not found: '${!file_var}'" >&2
         exit 1
     fi
 done
+if [[ -n "${GTFS_MANIFEST}" && ! -f "${GTFS_MANIFEST}" ]]; then
+    echo "Error: GTFS_MANIFEST file not found: '${GTFS_MANIFEST}'" >&2
+    exit 1
+fi
 for dir_var in REF_NETWORK_DIR REF_SPEEDS_DIR; do
-    if [[ ! -d "${!dir_var}" ]]; then
+    if [[ -n "${!dir_var}" && ! -d "${!dir_var}" ]]; then
         echo "Error: ${dir_var} directory not found: '${!dir_var}'" >&2
         exit 1
     fi
@@ -264,9 +284,15 @@ done
 mkdir -p "${OUTPUT_DIR}"
 OUTPUT_DIR="$(resolve_abs_path "${OUTPUT_DIR}")"
 EXTENT_FILE="$(resolve_abs_path "${EXTENT_FILE}")"
-GTFS_MANIFEST="$(resolve_abs_path "${GTFS_MANIFEST}")"
-REF_NETWORK_DIR="$(resolve_abs_path "${REF_NETWORK_DIR}")"
-REF_SPEEDS_DIR="$(resolve_abs_path "${REF_SPEEDS_DIR}")"
+if [[ -n "${GTFS_MANIFEST}" ]]; then
+    GTFS_MANIFEST="$(resolve_abs_path "${GTFS_MANIFEST}")"
+fi
+if [[ -n "${REF_NETWORK_DIR}" ]]; then
+    REF_NETWORK_DIR="$(resolve_abs_path "${REF_NETWORK_DIR}")"
+fi
+if [[ -n "${REF_SPEEDS_DIR}" ]]; then
+    REF_SPEEDS_DIR="$(resolve_abs_path "${REF_SPEEDS_DIR}")"
+fi
 NETWORK_CONFIG="$(resolve_abs_path "${NETWORK_CONFIG}")"
 CONGESTION_CONFIG="$(resolve_abs_path "${CONGESTION_CONFIG}")"
 if [[ -n "${LOCAL_OMF_DIR}" ]]; then

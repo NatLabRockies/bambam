@@ -4,3 +4,5 @@ authors = ["Rob Fitzgerald"]
 description = "User guide for the Behavior and Advanced Mobility Big Access Model (BAMBAM)."
 language = "en"
 
+[output.html]
+mathjax-support = true
