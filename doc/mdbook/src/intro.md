@@ -1,6 +1,6 @@
 # Introduction
 
-The **Behavior and Advanced Mobility Big Access Model (BAMBAM)** is a scalable mobility access modeling platform built on [RouteE Compass](https://github.com/nlr/routee-compass). It evaluates how easily people across a region can reach destinations—such as jobs, healthcare, food, retail, services, and entertainment—within given travel time budgets across multiple transportation modes.
+The **Behavior and Advanced Mobility Big Access Model (BAMBAM)** is a scalable mobility access modeling platform built on [RouteE Compass](https://github.com/nlr/routee-compass). It evaluates how easily people across a region can reach destinations—such as jobs, healthcare, food, retail, services, and entertainment—within given travel time budgets across multiple transportation modes. It was developed to scale the [MEP Metric](https://www.nlr.gov/transportation/mobility-energy-productivity-tool) to a continental dataset, which can be explored at [https://mep.stratus.nlr.gov/](https://mep.stratus.nlr.gov/).
 
 ## What happens in an access study?
 
