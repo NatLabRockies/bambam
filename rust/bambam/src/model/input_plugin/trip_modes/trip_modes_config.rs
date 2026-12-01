@@ -72,6 +72,9 @@ pub struct TripModeDefaults {
     pub multimodal_label: Option<bool>,
     #[serde(default)]
     pub constraints: Vec<ConstraintConfig>,
+    /// Any additional top-level query parameters shared across all modes (e.g., `intensity`).
+    /// These are injected into each fanned-out query and can be overridden per mode in
+    /// [`TripModeEntry::extra`].
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
@@ -87,6 +90,9 @@ pub struct TripModeEntry {
     pub multimodal_label: Option<bool>,
     #[serde(default)]
     pub constraints: Vec<ConstraintConfig>,
+    /// Mode-specific query parameters (e.g., `intensity`, `weights`, or custom plugin fields)
+    /// injected into the top-level JSON object of the fanned-out query for this mode,
+    /// overriding any matching keys from [`TripModeDefaults::extra`].
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
