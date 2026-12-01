@@ -14,6 +14,7 @@ categories = ["command-line-utilities", "science", "science::geo"]
 [dependencies]
 arrow = { workspace = true }
 bambam-network = { workspace = true }
+bytes = { workspace = true }
 chrono = { workspace = true }
 clap = { workspace = true }
 config = { workspace = true }
@@ -31,7 +32,7 @@ log = { workspace = true }
 object_store = { workspace = true }
 opening-hours-syntax = { workspace = true }
 ordered-float = { workspace = true }
-parquet = { workspace = true, features = ["async", "object_store"] }
+parquet = { workspace = true, features = ["async"] }
 rayon = { workspace = true }
 reqwest = { workspace = true }
 routee-compass = { workspace = true, default-features = false }

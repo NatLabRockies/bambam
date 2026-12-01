@@ -21,6 +21,7 @@ version = "0.3.3"
 [workspace.dependencies]
 
 arrow = { version = "60.2.0" }
+bytes = "1.11.0"
 bambam = { version = "0.3.3", path = "bambam" }
 bambam-congestion = { version = "0.3.3", path = "bambam-congestion" }
 bambam-core = { version = "0.3.3", path = "bambam-core" }
