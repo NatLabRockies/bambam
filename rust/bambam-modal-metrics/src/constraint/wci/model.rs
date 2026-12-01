@@ -64,10 +64,11 @@ mod tests {
 
     use super::*;
 
-    fn write_temp_wci_file(lines: &[&str]) -> NamedTempFile {
+    fn write_temp_wci_file(totals: &[&str]) -> NamedTempFile {
         let mut file = NamedTempFile::new().unwrap();
-        for line in lines {
-            writeln!(file, "{line}").unwrap();
+        writeln!(file, "total,walkability,speed,cycleway,traffic_signal").unwrap();
+        for total in totals {
+            writeln!(file, "{total},,,,").unwrap();
         }
         file
     }

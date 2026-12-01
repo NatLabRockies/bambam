@@ -156,7 +156,7 @@ mod tests {
         let output = write_metrics(&values);
         assert_eq!(
             std::str::from_utf8(&output).unwrap(),
-            "total,walk,speed,cycle,signal\n4,2,-1,1,2\n-6,,,,\n9,,,,\n"
+            "total,walkability,speed,cycleway,traffic_signal\n4,2,-1,1,2\n-6,,,,\n9,,,,\n"
         );
         let rows = csv::Reader::from_reader(output.as_slice())
             .deserialize::<WciFileRow>()
@@ -183,7 +183,7 @@ mod tests {
     #[test]
     fn wci_csv_rejects_invalid_scores() {
         for record in ["10,2,-1,1,2", "4,2,-7,1,2"] {
-            let input = format!("total,walk,speed,cycle,signal\n{record}\n");
+            let input = format!("total,walkability,speed,cycleway,traffic_signal\n{record}\n");
             let mut reader = csv::Reader::from_reader(input.as_bytes());
             assert!(reader.deserialize::<WciFileRow>().next().unwrap().is_err());
         }
