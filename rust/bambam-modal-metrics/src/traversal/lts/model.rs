@@ -167,40 +167,38 @@ mod tests {
         let mut map = std::collections::HashMap::new();
         map.insert(
             Lts::new(1).unwrap(),
-            LtsOperationConfig::PercentPenalty { percent: 100.0 },
+            LtsOperationConfig::Percent { value: 100.0 },
         );
         map.insert(
             Lts::new(2).unwrap(),
-            LtsOperationConfig::PercentPenalty { percent: 90.0 },
+            LtsOperationConfig::Percent { value: 90.0 },
         );
         map.insert(
             Lts::new(3).unwrap(),
-            LtsOperationConfig::PercentPenalty { percent: 75.0 },
+            LtsOperationConfig::Percent { value: 75.0 },
         );
         map.insert(
             Lts::new(4).unwrap(),
-            LtsOperationConfig::PercentPenalty { percent: 50.0 },
+            LtsOperationConfig::Percent { value: 50.0 },
         );
         LtsMappingConfig(map)
     }
 
     #[test]
     fn test_lts_op_apply_and_bounds_validation() {
-        let op = LtsOp::try_from(&LtsOperationConfig::PercentPenalty { percent: 80.0 }).unwrap();
+        let op = LtsOp::try_from(&LtsOperationConfig::Percent { value: 80.0 }).unwrap();
         let base_speed = Velocity::new::<uom::si::velocity::mile_per_hour>(10.0);
         let penalized = op.apply(base_speed);
         let mph = penalized.get::<uom::si::velocity::mile_per_hour>();
         assert!((mph - 8.0).abs() < 1e-9);
 
         // Invalid percentages should fail
-        assert!(LtsOp::try_from(&LtsOperationConfig::PercentPenalty { percent: 0.0 }).is_err());
-        assert!(LtsOp::try_from(&LtsOperationConfig::PercentPenalty { percent: -10.0 }).is_err());
-        assert!(LtsOp::try_from(&LtsOperationConfig::PercentPenalty { percent: 100.1 }).is_err());
-        assert!(
-            LtsOp::try_from(&LtsOperationConfig::PercentPenalty { percent: f64::NAN }).is_err()
-        );
-        assert!(LtsOp::try_from(&LtsOperationConfig::PercentPenalty {
-            percent: f64::INFINITY
+        assert!(LtsOp::try_from(&LtsOperationConfig::Percent { value: 0.0 }).is_err());
+        assert!(LtsOp::try_from(&LtsOperationConfig::Percent { value: -10.0 }).is_err());
+        assert!(LtsOp::try_from(&LtsOperationConfig::Percent { value: 100.1 }).is_err());
+        assert!(LtsOp::try_from(&LtsOperationConfig::Percent { value: f64::NAN }).is_err());
+        assert!(LtsOp::try_from(&LtsOperationConfig::Percent {
+            value: f64::INFINITY
         })
         .is_err());
     }
@@ -239,7 +237,7 @@ mod tests {
         let mut partial_map = std::collections::HashMap::new();
         partial_map.insert(
             Lts::new(1).unwrap(),
-            LtsOperationConfig::PercentPenalty { percent: 100.0 },
+            LtsOperationConfig::Percent { value: 100.0 },
         );
         let partial_model = LtsModel::new(
             engine.clone(),
@@ -263,7 +261,7 @@ mod tests {
         let mut override_map = std::collections::HashMap::new();
         override_map.insert(
             Lts::new(4).unwrap(),
-            LtsOperationConfig::PercentPenalty { percent: 25.0 },
+            LtsOperationConfig::Percent { value: 25.0 },
         );
         let params_mapping = LtsMappingConfig(override_map);
 
