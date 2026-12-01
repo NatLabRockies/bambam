@@ -69,8 +69,8 @@ run_publish() {
   crate="$1"
   if [ "$DRY_RUN" -eq 1 ]; then
     echo "dry-run publish for ${crate}"
-    # --no-verify avoids false failures when sibling crate versions are not yet on crates.io.
-    cargo publish -p "$crate" --manifest-path="$MANIFEST_PATH" --dry-run --no-verify
+    # --no-verify and --exclude-lockfile avoid false failures when sibling crate versions are not yet on crates.io.
+    cargo package -p "$crate" --manifest-path="$MANIFEST_PATH" --no-verify --exclude-lockfile
   else
     echo "publishing ${crate}"
     cargo publish -p "$crate" --manifest-path="$MANIFEST_PATH"
