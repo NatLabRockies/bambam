@@ -27,7 +27,3 @@
 - [Isochrone Generation](./isochrones.md)
 - [Opportunity Sources and Opportunity Models](./opportunities.md)
 - [Post-Processing Opportunities with the Eval Plugin](./eval_plugin.md)
-
-# Developers
-
-- [Developers](./dev.md)
