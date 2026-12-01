@@ -53,8 +53,8 @@ pub struct WciFileRow {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-struct LtsFileRow {
-    lts: Lts,
+pub struct LtsFileRow {
+    pub lts: Lts,
 }
 
 impl From<&WciComponents> for WciFileRow {

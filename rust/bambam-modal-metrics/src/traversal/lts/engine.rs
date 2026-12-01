@@ -1,6 +1,8 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, path::Path};
 
-use crate::{lts::lts::Lts, traversal::lts::config::LtsOperationConfig};
+use crate::{
+    common::modal_metrics::LtsFileRow, lts::lts::Lts, traversal::lts::config::LtsOperationConfig,
+};
 
 use super::LtsConfig;
 
@@ -80,29 +82,53 @@ impl TryFrom<LtsConfig> for LtsEngine {
     type Error = TraversalModelError;
 
     fn try_from(config: LtsConfig) -> Result<Self, Self::Error> {
-        let bar_builder = BarBuilder::default().desc("lts values");
-        let op = |_idx: usize, row: String| {
-            let lts_val = row.parse().map_err(|e| {
-                std::io::Error::new(
-                    std::io::ErrorKind::InvalidData,
-                    format!("bad LTS value '{row}': {e}"),
-                )
-            })?;
-            Lts::new(lts_val).map_err(|e| {
-                std::io::Error::new(
-                    std::io::ErrorKind::InvalidData,
-                    format!("bad LTS value '{row}': {e}"),
-                )
-            })
+        let input_file = Path::new(&config.lts_input_file);
+        let values = if input_file.ends_with(".gz") {
+            read_flat(input_file)?
+        } else {
+            read_csv(input_file)?
         };
-        let values = read_utils::read_raw_file(&config.lts_input_file, op, Some(bar_builder), None)
-            .map_err(|e| {
-                TraversalModelError::BuildError(format!(
-                    "failed reading {}: {e}",
-                    config.lts_input_file
-                ))
-            })?;
-
         Ok(Self { values, config })
     }
+}
+
+/// reads a flat file of LTS values.
+fn read_flat(input_file: &Path) -> Result<Box<[Lts]>, TraversalModelError> {
+    let bar_builder = BarBuilder::default().desc("wci values");
+    let op = |_idx: usize, row: String| {
+        let wci_val = row.parse().map_err(|e| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!("bad LTS value '{row}': {e}"),
+            )
+        })?;
+        Lts::new(wci_val).map_err(|e| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!("bad LTS value '{row}': {e}"),
+            )
+        })
+    };
+    let values =
+        read_utils::read_raw_file(input_file, op, Some(bar_builder), None).map_err(|e| {
+            TraversalModelError::BuildError(format!(
+                "failed reading {}: {e}",
+                input_file.to_string_lossy()
+            ))
+        })?;
+    Ok(values)
+}
+
+/// reads LTS values from a CSV of [Lts] values, and uses the total column for our LTS value.
+fn read_csv(input_file: &Path) -> Result<Box<[Lts]>, TraversalModelError> {
+    let bar_builder = BarBuilder::default().desc("wci values");
+    let values: Box<[LtsFileRow]> =
+        read_utils::from_csv(&input_file, true, Some(bar_builder), None).map_err(|e| {
+            TraversalModelError::BuildError(format!(
+                "failed reading {}: {e}",
+                input_file.to_string_lossy()
+            ))
+        })?;
+    let result = values.iter().map(|v| v.lts).collect_vec();
+    Ok(result.into_boxed_slice())
 }
