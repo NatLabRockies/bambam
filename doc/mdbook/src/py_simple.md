@@ -2,6 +2,8 @@
 
 This guide shows how to build the default **walk / bike / drive** road network and run the same access study from Python.
 
+> **Note for Python Users:** At present, all data import steps and model configuration updates (covered in the subsequent chapters of this book) are performed via the command-line tools or by editing the `bambam.toml` configuration file directly, after which `BambamRunner.from_config_file(...)` is used to load and run the configured model in Python. In a future release, we plan to roll these import and configuration operations into a unified Python builder API.
+
 ## Prerequisites
 
 Compile the Rust binaries, install the Python package, and set your U.S. Census API key:
