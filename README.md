@@ -47,12 +47,8 @@ The BAMBAM Rust library is comprised of the following Rust crates:
 
 # Roadmap
 
-- [x] Python API
+- [ ] Python API for scenario building
 - [ ] R API
-- [x] OvertureMaps network import
-- [x] methodological improvements for walk/bike/drive realism
-- [x] transit-mode travel using GTFS Schedule data networks
-- [x] multimodal route planning
 
 # License
 
