@@ -205,7 +205,7 @@ mod tests {
 
     #[test]
     fn test_get_lts_speed_across_scores_and_errors() {
-        let file = write_temp_lts_file(&["1", "2", "3", "4"]);
+        let file = write_temp_lts_file(&["lts", "1", "2", "3", "4"]);
         let config = LtsConfig {
             lts_input_file: file.path().to_str().unwrap().to_string(),
             speed_unit: SpeedUnit::MPH,
@@ -295,16 +295,16 @@ mod tests {
 
     #[test]
     fn test_lts_model_traverse_edge_and_estimate_traversal() {
-        let file = write_temp_lts_file(&["1", "4"]);
+        let file = write_temp_lts_file(&["lts", "1", "4"]);
         let builder = LtsBuilder {};
         let config_json = json!({
             "lts_input_file": file.path().to_str().unwrap(),
             "speed_unit": "mph",
             "mapping": {
-                "1": { "type": "percent_penalty", "percent": 100.0 },
-                "2": { "type": "percent_penalty", "percent": 90.0 },
-                "3": { "type": "percent_penalty", "percent": 75.0 },
-                "4": { "type": "percent_penalty", "percent": 50.0 }
+                "1": { "type": "percent", "value": 100.0 },
+                "2": { "type": "percent", "value": 90.0 },
+                "3": { "type": "percent", "value": 75.0 },
+                "4": { "type": "percent", "value": 50.0 }
             }
         });
         let service = builder.build(&config_json).unwrap();
