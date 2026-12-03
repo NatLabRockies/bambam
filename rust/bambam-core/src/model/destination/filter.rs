@@ -113,7 +113,7 @@ mod tests {
         let result = predicate
             .valid_destination(&state, &state_model)
             .expect("test invariant failed");
-        assert_eq!(result, true);
+        assert!(result);
     }
 
     #[test]
@@ -128,7 +128,7 @@ mod tests {
         let result = predicate
             .valid_destination(&state, &state_model)
             .expect("test invariant failed");
-        assert_eq!(result, false);
+        assert!(!result);
     }
 
     #[test]
@@ -143,7 +143,7 @@ mod tests {
         let result = predicate
             .valid_destination(&state, &state_model)
             .expect("test invariant failed");
-        assert_eq!(result, false);
+        assert!(!result);
     }
 
     #[test]
@@ -158,7 +158,7 @@ mod tests {
         let result = predicate
             .valid_destination(&state, &state_model)
             .expect("test invariant failed");
-        assert_eq!(result, true);
+        assert!(result);
     }
 
     #[test]
@@ -174,7 +174,7 @@ mod tests {
         let result = filter
             .valid_destination(&state, &state_model)
             .expect("test invariant failed");
-        assert_eq!(result, true);
+        assert!(result);
     }
 
     #[test]
@@ -194,7 +194,7 @@ mod tests {
         let result = filter
             .valid_destination(&state, &state_model)
             .expect("test invariant failed");
-        assert_eq!(result, true);
+        assert!(result);
     }
 
     #[test]
@@ -214,6 +214,6 @@ mod tests {
         let result = filter
             .valid_destination(&state, &state_model)
             .expect("test invariant failed");
-        assert_eq!(result, false);
+        assert!(!result);
     }
 }
