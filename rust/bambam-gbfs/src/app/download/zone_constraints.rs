@@ -59,11 +59,11 @@ impl ZoneConstraints {
     ///
     /// here, we ensure that:
     ///   - When multiple rules in the same array apply to a particular vehicle type, per the
-    /// semantics of the vehicle_type_ids field, then the earlier rule (in order of the JSON file)
-    /// takes precedence for that vehicle type.
+    ///     semantics of the vehicle_type_ids field, then the earlier rule (in order of the JSON file)
+    ///     takes precedence for that vehicle type.
     ///   - When a polygon and the global_rules field define rules that apply to a particular
-    /// vehicle type, then the rules from the polygon take precedence for that vehicle type
-    /// in the area of the polygon.
+    ///     vehicle type, then the rules from the polygon take precedence for that vehicle type
+    ///     in the area of the polygon.
     pub fn merge_constraints(
         global_constraints: &[ZoneConstraints],
         constraints: &[ZoneConstraints],

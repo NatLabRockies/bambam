@@ -48,10 +48,10 @@ use serde_json::{json, Value};
 ///   2. inject "gtfs-flex" as a travel mode option in the label model
 ///   3. inject "gtfs-flex" as a travel mode option in existing multimodal configurations
 ///   4. create [search] configurations for GTFS-Flex
-///     - GTFS-Flex constraint model
-///     - GTFS-Flex traversal model
-///     - Multimodal constraint model
-///     - Multimodal traversal model
+///      - GTFS-Flex constraint model
+///      - GTFS-Flex traversal model
+///      - Multimodal constraint model
+///      - Multimodal traversal model
 ///
 /// # Arguments
 ///
@@ -148,6 +148,7 @@ fn write_to_file(
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create(true)
+        .truncate(true)
         .open(path)
         .map_err(|e| {
             let msg = format!("cannot create output file '{filepath}': {e}",);
