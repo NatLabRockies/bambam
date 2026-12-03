@@ -13,7 +13,6 @@ categories = ["command-line-utilities", "science", "science::geo"]
 
 [dependencies]
 arrow = { workspace = true }
-bambam-core = { workspace = true }
 bambam-network = { workspace = true }
 bambam-omf = { workspace = true }
 bambam-osm = { workspace = true }

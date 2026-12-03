@@ -10,13 +10,11 @@ Access modeling toolkit for Rust built on the RouteE Compass energy-aware route 
 
 The Behavior and Advanced Mobility Big Access Model (BAMBAM) is a mobility research platform for scalable access modeling. The process begins with a grid defined at some spatial granularity (e.g., census block or 1 km grid) and a variety of travel configurations. For each grid cell and configuration, the platform executes constrained searches, uses the results to index points of interest (POI), and aggregates the findings to the grid level. It provides researchers access through R or Python running on HPC. The platform automates the import and merging of datasets from a variety of sources including data.gov (with automatic merging of Tiger/Lines geometries), OpenStreetMaps, OvertureMaps, and GTFS. It is built upon [RouteE Compass](https://github.com/nlr/routee-compass), a scalable, energy-aware route planner written in Rust, extended to model multiple travel modes.
 
-This software is in a [**beta**](https://en.wikipedia.org/wiki/Software_release_life_cycle#Beta) phase of development. 
-
 # Usage
 
-BAMBAM is provided as either a set of command line tools or via a Python API. 
+BAMBAM is provided as either a set of command line tools compiled by Cargo or via a Python API. 
 
-## CLI
+## Cargo CLI
 
 First, install using cargo (via [rustup](rustup.rs)): `cargo build --release --manifest-path rust/Cargo.toml`. Compilation generates the following command line utilities:
 
@@ -26,72 +24,31 @@ First, install using cargo (via [rustup](rustup.rs)): `cargo build --release --m
   - **bambam_osm** - [OpenStreetMap](https://www.openstreetmap.org/) import script
   - **bambam_omf** - [OvertureMaps](https://docs.overturemaps.org/) import script
 
-We can list the command arguments for bambam (will document app as "RouteE Compass"):
-
-```
-$ ./rust/target/release/bambam --help
-The RouteE-Compass energy-aware routing engine
-
-Usage: bambam [OPTIONS] --config-file <*.toml> --query-file <*.json>
-
-Options:
-  -c, --config-file <*.toml>   RouteE Compass service configuration TOML file
-  -q, --query-file <*.json>    JSON file containing queries. Should be newline-delimited if chunksize is set
-      --chunksize <CHUNKSIZE>  Size of batches to load into memory at a time
-  -n, --newline-delimited      Format of JSON queries file, if regular JSON or newline-delimited JSON
-  -h, --help                   Print help
-  -V, --version                Print version
-```
-
 ## Python
 
 Install the library, currently unpublished, using pip: `pip install -e ".[all]"`.
 
-# Example
+## Crates
 
-### Walk / Single-Mode Example
+The BAMBAM Rust library is comprised of the following Rust crates:
 
-This test uses walk-mode traversal to report opportunities near the University of Colorado Boulder:
-
-```sh
-$ RUST_LOG=info ./rust/target/release/bambam --config-file configuration/test_denver.toml --query-file query/boulder_broadway_and_euclid.json
-```
-
-or, in Python:
-
-```python
-from nlr.bambam import BambamRunner
-import pandas
-import json
-
-app = BambamRunner.from_config_file("configuration/test_denver.toml")
-with open("query/boulder_broadway_and_euclid.json") as f:
-    query = json.loads(f.read())
-result = app.run(query)
-```
-
-### Walk-Transit (GTFS) Example
-
-This test uses walk-transit traversal to report opportunities near University of Colorado Boulder. First, process the GTFS archive:
-
-```sh
-$ RUST_LOG=info ./configuration/bambam-transit/local-exact-range.sh
-```
-
-Now run BAMBAM using the boulder_test.toml configuration file and a small study area extent:
-
-```sh
-$ RUST_LOG=info ./rust/target/release/bambam --config-file configuration/boulder_test.toml --query-file query/boulder_broadway_and_euclid.json
-```
+- **bambam** — Runs access-model analyses and provides the main command-line interface.
+- **bambam-congestion** — Calibrates road-network congestion and imputes operating speeds.
+- **bambam-core** — Shared access-model types, state, destination handling, and output logic.
+- **bambam-gbfs** — GBFS-related tooling and extensions for BAMBAM.
+- **bambam-gtfs** — Reads, validates, and indexes GTFS Schedule and GTFS-Flex feeds for transit routing.
+- **bambam-gtfs-flex** — Processes GTFS-Flex data for on-demand transit modeling.
+- **bambam-modal-metrics** — Computes road-network metrics such as walking comfort and traffic stress.
+- **bambam-network** — Shared road-network import, processing, and RouteE Compass serialization.
+- **bambam-omf** — Imports road-network data from Overture Maps.
+- **bambam-osm** — Imports road-network data from OpenStreetMap.
+- **bambam-py** — Provides Python bindings for BAMBAM's Rust functionality.
+- **bambam-transit** — Provides transit modeling and GTFS schedule utilities.
 
 # Roadmap
 
-- [x] Python API
+- [ ] Python API for scenario building
 - [ ] R API
-- [ ] OvertureMaps network import
-- [ ] methodological improvements for walk/bike/drive realism
-- [x] transit-mode travel using GTFS Schedule data networks
-- [x] multimodal route planning
 
 # License
 

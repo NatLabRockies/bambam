@@ -22,7 +22,7 @@ pub enum LtsOperationConfig {
     /// for example, if an edge has a bike speed of 10mph
     /// and this value is 80.0, then the resulting speed will
     /// be 8mph.
-    PercentPenalty { percent: f64 },
+    Percent { value: f64 },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

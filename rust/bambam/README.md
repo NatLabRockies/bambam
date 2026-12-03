@@ -38,7 +38,28 @@ cargo add bambam
 
 ## Usage
 
-### CLI Example
+### Walk / Single-Mode Example
+
+This test uses walk-mode traversal to report opportunities near the University of Colorado Boulder:
+
+```sh
+$ RUST_LOG=info ./rust/target/release/bambam --config-file configuration/test_denver.toml --query-file query/boulder_broadway_and_euclid.json
+```
+
+or, in Python:
+
+```python
+from nlr.bambam import BambamRunner
+import pandas
+import json
+
+app = BambamRunner.from_config_file("configuration/test_denver.toml")
+with open("query/boulder_broadway_and_euclid.json") as f:
+    query = json.loads(f.read())
+result = app.run(query)
+```
+
+### GTFS Example
 
 See the contents of these scripts to review.
 

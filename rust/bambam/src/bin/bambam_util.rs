@@ -936,11 +936,11 @@ mod tests {
         fs::create_dir_all(&bike_dir).unwrap();
         fs::create_dir_all(&drive_dir).unwrap();
 
-        let vertices = vec![
+        let vertices = [
             VertexCompleteRecord {
                 vertex_id: 0,
                 connector_id: "conn-0".to_string(),
-                x: -105.170735,
+                x: -105.170_74,
                 y: 39.773087,
                 traffic_signals: true,
                 stop: false,
@@ -951,7 +951,7 @@ mod tests {
             VertexCompleteRecord {
                 vertex_id: 1,
                 connector_id: "conn-1".to_string(),
-                x: -105.170445,
+                x: -105.170_45,
                 y: 39.773137,
                 traffic_signals: false,
                 stop: false,
@@ -983,7 +983,7 @@ mod tests {
             speed_mph: 25.0,
             bearing: 90.0,
             oneway: false,
-            linestring: LineString::from(vec![(-105.170735, 39.773087), (-105.170445, 39.773137)]),
+            linestring: LineString::from(vec![(-105.170_74, 39.773087), (-105.170_45, 39.773137)]),
         };
         let bike_edge = EdgeCompleteRecord {
             edge_id: 0,
@@ -999,7 +999,7 @@ mod tests {
             speed_mph: 15.0,
             bearing: 90.0,
             oneway: false,
-            linestring: LineString::from(vec![(-105.170612, 39.773116), (-105.170499, 39.773017)]),
+            linestring: LineString::from(vec![(-105.170_61, 39.773116), (-105.170_5, 39.773017)]),
         };
         let drive_edge = EdgeCompleteRecord {
             edge_id: 0,
@@ -1015,7 +1015,7 @@ mod tests {
             speed_mph: 25.0,
             bearing: 90.0,
             oneway: false,
-            linestring: LineString::from(vec![(-105.170735, 39.773090), (-105.170445, 39.773140)]),
+            linestring: LineString::from(vec![(-105.170_74, 39.773_09), (-105.170_45, 39.773_14)]),
         };
 
         serialize_into_csv(

@@ -49,7 +49,7 @@ pub fn filter_activity_mapping(
 pub fn collect_lodes_opportunities(
     dataset: &LodesDataset,
     segments: &[WacSegment],
-    geoids: &Vec<Geoid>,
+    geoids: &[Geoid],
     data_granularity: &Option<GeoidType>,
     activity_types: &[String],
     activity_mapping: &HashMap<WacSegment, Vec<String>>,

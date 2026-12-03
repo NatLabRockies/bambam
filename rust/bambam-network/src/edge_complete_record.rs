@@ -340,7 +340,7 @@ mod tests {
             "road-residential",
             Some(25.0),
             false,
-            vec![(-105.170735, 39.773087), (-105.170445, 39.773137)],
+            vec![(-105.170_74, 39.773087), (-105.170_45, 39.773137)],
         );
         let cycleway_neighbor = sample_edge(
             1,
@@ -348,13 +348,13 @@ mod tests {
             "road-cycleway",
             None,
             false,
-            vec![(-105.170612, 39.773116), (-105.170499, 39.773017)],
+            vec![(-105.170_61, 39.773116), (-105.170_5, 39.773017)],
         );
 
         let src_vertex = VertexCompleteRecord {
             vertex_id: 0,
             connector_id: "conn-0".to_string(),
-            x: -105.170735,
+            x: -105.170_74,
             y: 39.773087,
             traffic_signals: true,
             stop: false,
@@ -400,11 +400,11 @@ mod tests {
         fs::create_dir_all(&drive_dir).unwrap();
         fs::create_dir_all(&bike_dir).unwrap();
 
-        let vertices = vec![
+        let vertices = [
             VertexCompleteRecord {
                 vertex_id: 0,
                 connector_id: "conn-0".to_string(),
-                x: -105.170735,
+                x: -105.170_74,
                 y: 39.773087,
                 traffic_signals: false,
                 stop: true,
@@ -415,7 +415,7 @@ mod tests {
             VertexCompleteRecord {
                 vertex_id: 1,
                 connector_id: "conn-1".to_string(),
-                x: -105.170445,
+                x: -105.170_45,
                 y: 39.773137,
                 traffic_signals: false,
                 stop: false,
@@ -434,29 +434,29 @@ mod tests {
         .unwrap();
 
         // Walk edge without its own posted speed limit, adjacent to a 25 mph drive edge and a bike cycleway
-        let walk_edges = vec![sample_edge(
+        let walk_edges = [sample_edge(
             0,
             "seg-walk-res",
             "road-residential",
             None,
             false,
-            vec![(-105.170735, 39.773087), (-105.170445, 39.773137)],
+            vec![(-105.170_74, 39.773087), (-105.170_45, 39.773137)],
         )];
-        let drive_edges = vec![sample_edge(
+        let drive_edges = [sample_edge(
             0,
             "seg-drive-adj",
             "road-secondary",
             Some(25.0),
             false,
-            vec![(-105.170735, 39.773090), (-105.170445, 39.773140)],
+            vec![(-105.170_74, 39.773_09), (-105.170_45, 39.773_14)],
         )];
-        let bike_edges = vec![sample_edge(
+        let bike_edges = [sample_edge(
             0,
             "seg-bike-adj",
             "road-cycleway",
             None,
             false,
-            vec![(-105.170612, 39.773116), (-105.170499, 39.773017)],
+            vec![(-105.170_61, 39.773116), (-105.170_5, 39.773017)],
         )];
 
         serialize_into_csv(
@@ -514,10 +514,7 @@ mod tests {
         let wci_csv = fs::read_to_string(&wci_out_path).unwrap();
         let lines: Vec<&str> = wci_csv.lines().collect();
         assert_eq!(lines.len(), 2);
-        assert_eq!(
-            lines[0],
-            "wci_total,wci_walk,wci_speed,wci_cycle,wci_signal"
-        );
+        assert_eq!(lines[0], "total,walkability,speed,cycleway,traffic_signal");
         // walk (-2) + speed from 25 mph drive neighbor (+2) + cycle weighted across neighbors (+1) + stop sign (+1) = 2
         assert_eq!(lines[1], "2,-2,2,1,1");
 

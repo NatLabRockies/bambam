@@ -77,7 +77,8 @@ impl<R: Read + Seek> GtfsArchive<R> {
 
         for i in 0..archive.len() {
             let entry = archive.by_index(i)?;
-            let entry_path = Path::new(entry.name());
+            let entry_name = entry.name()?;
+            let entry_path = Path::new(entry_name.as_ref());
             if entry_path.components().any(|c| c.as_os_str() == "__MACOSX") {
                 continue;
             }

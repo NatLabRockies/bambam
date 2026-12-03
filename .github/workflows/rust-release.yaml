@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  publish:
-    name: Publish to Crates.io
+  test:
+    name: Test before publishing to Crates.io
     environment: crates
     runs-on: ubuntu-latest
     steps:
@@ -23,12 +23,22 @@ jobs:
         run: |
           rustup component add rustfmt
           cargo fmt --all --manifest-path rust/Cargo.toml -- --check
-          
-      - name: connect to crates.io
-        run: echo "${{ secrets.CRATES_IO_TOKEN }}" | cargo login
 
       - name: Run unit tests
         run: cargo test --workspace --manifest-path=rust/Cargo.toml -- --skip test_e2e
+
+  publish:
+    name: Publish to Crates.io
+    environment: crates
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Authenticate with crates.io
+        id: auth
+        uses: rust-lang/crates-io-auth-action@v1
 
       - name: Validate publish flow (dry-run)
         run: sh script/publish_crates.sh --dry-run --manifest-path rust/Cargo.toml
@@ -37,5 +47,37 @@ jobs:
         if: github.event_name == 'release'
         run: sh script/publish_crates.sh --manifest-path rust/Cargo.toml
 
-#       - name: Publish bambam-py
-#         run: cargo publish -p bambam-py --manifest-path=rust/Cargo.toml
+  docs:
+    name: Deploy mdBook to GitHub Pages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install mdBook
+        run: |
+          mkdir -p bin
+          curl -sSL https://github.com/rust-lang/mdBook/releases/download/v0.5.4/mdbook-v0.5.4-x86_64-unknown-linux-gnu.tar.gz | tar -xz --directory=bin
+          echo "$(pwd)/bin" >> "$GITHUB_PATH"
+
+      - name: Build mdBook
+        run: mdbook build doc/mdbook
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v4
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: doc/mdbook/book
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

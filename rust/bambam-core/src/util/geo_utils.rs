@@ -52,3 +52,42 @@ pub fn try_convert_f32(g: &Geometry<f64>) -> Result<Geometry<f32>, String> {
         }
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use geo::{GeometryCollection, LineString, MultiPoint, Polygon};
+
+    #[test]
+    fn geometry_envelopes_use_rstar_014() {
+        let line = Geometry::LineString(LineString::from(vec![(1.0, 3.0), (4.0, 2.0)]));
+        let polygon = Geometry::Polygon(Polygon::new(
+            LineString::from(vec![(0.0, 0.0), (4.0, 0.0), (4.0, 2.0), (0.0, 0.0)]),
+            vec![],
+        ));
+        let points = Geometry::MultiPoint(MultiPoint::from(vec![(0.0, 2.0), (4.0, 2.0)]));
+
+        assert_eq!(
+            get_centroid_as_envelope(&line),
+            Some(AABB::from_corners(
+                Point::new(1.0, 2.0),
+                Point::new(4.0, 3.0)
+            ))
+        );
+        assert_eq!(
+            get_centroid_as_envelope(&polygon),
+            Some(AABB::from_corners(
+                Point::new(0.0, 0.0),
+                Point::new(4.0, 2.0)
+            ))
+        );
+        assert_eq!(
+            get_centroid_as_envelope(&points),
+            Some(AABB::from_point(Point::new(2.0, 2.0)))
+        );
+        assert_eq!(
+            get_centroid_as_envelope(&Geometry::GeometryCollection(GeometryCollection::empty())),
+            None
+        );
+    }
+}

@@ -159,16 +159,16 @@ pub fn parse_locations_geojson(contents: &str) -> Result<Vec<RawFlexLocation>, R
         })?;
 
         let geometry = match &geom.value {
-            geojson::Value::Polygon(rings) => {
-                let mut parsed_rings = Vec::with_capacity(rings.len());
-                for ring in rings {
+            geojson::GeometryValue::Polygon { coordinates } => {
+                let mut parsed_rings = Vec::with_capacity(coordinates.len());
+                for ring in coordinates {
                     parsed_rings.push(convert_ring(ring)?);
                 }
                 RawFlexGeometry::Polygon(parsed_rings)
             }
-            geojson::Value::MultiPolygon(polys) => {
-                let mut parsed_polys = Vec::with_capacity(polys.len());
-                for rings in polys {
+            geojson::GeometryValue::MultiPolygon { coordinates } => {
+                let mut parsed_polys = Vec::with_capacity(coordinates.len());
+                for rings in coordinates {
                     let mut parsed_rings = Vec::with_capacity(rings.len());
                     for ring in rings {
                         parsed_rings.push(convert_ring(ring)?);

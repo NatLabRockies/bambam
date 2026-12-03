@@ -348,18 +348,18 @@ mod tests {
     fn test_overture_spatial_filter_from_vertices() {
         let vertices = vec![
             Vertex::new(0, -105.2705, 40.0150),
-            Vertex::new(1, -105.2600, 40.0200),
+            Vertex::new(1, -105.26, 40.0200),
         ];
 
         let filter = OvertureSpatialFilter::from_vertices(&vertices, Some(200.0), None).unwrap();
         let bbox = filter.bbox();
-        assert!(bbox.xmin < -105.2705 && bbox.xmax > -105.2600);
+        assert!(bbox.xmin < -105.2705 && bbox.xmax > -105.26);
         assert!(bbox.ymin < 40.0150 && bbox.ymax > 40.0200);
 
         // Point right on vertex 0 matches
         assert!(filter.matches_geometry(&Geometry::Point(Point::new(-105.2705, 40.0150))));
         // Point far from both vertices (even if inside their axis-aligned bounding box corner if spaced apart) fails Stage 2
-        assert!(!filter.matches_geometry(&Geometry::Point(Point::new(-105.2600, 40.0150))));
+        assert!(!filter.matches_geometry(&Geometry::Point(Point::new(-105.26, 40.0150))));
     }
 
     #[test]

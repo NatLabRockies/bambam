@@ -64,6 +64,15 @@ pub enum OpportunitySource {
     },
 }
 
+/// building an opportunity source from config has two optional side effects:
+///   - `activity_column_names`
+///   - `table_orientation`
+type BuildResult = (
+    OpportunitySource,
+    Option<Vec<String>>,
+    Option<OpportunityOrientation>,
+);
+
 impl OpportunitySource {
     /// generates a collection of Geometries paired with activity counts
     /// from some data source API. Configurations for a given API are
@@ -207,18 +216,14 @@ impl OpportunitySource {
     /// Loads an [`OpportunitySource`] (along with optional `activity_column_names` and
     /// `table_orientation` if the file wraps it in an [`OpportunityModelConfig::ApiSource`])
     /// from a TOML or JSON file.
-    pub fn from_config_path(
-        path: &Path,
-    ) -> Result<(Self, Option<Vec<String>>, Option<OpportunityOrientation>), String> {
+    pub fn from_config_path(path: &Path) -> Result<BuildResult, String> {
         let value = read_config_value(path)?;
         Self::from_config_value(&value)
     }
 
     /// Extracts an [`OpportunitySource`] (plus optional `activity_column_names` and
     /// `table_orientation` if present) from a parsed [`serde_json::Value`].
-    pub fn from_config_value(
-        value: &serde_json::Value,
-    ) -> Result<(Self, Option<Vec<String>>, Option<OpportunityOrientation>), String> {
+    pub fn from_config_value(value: &serde_json::Value) -> Result<BuildResult, String> {
         // 1. Check if the value can be parsed as an OpportunityModelConfig (e.g. ApiSource or Combined)
         if let Ok(model_config) = OpportunityModelConfig::try_from(value) {
             return Self::from_model_config(model_config);
@@ -267,9 +272,7 @@ impl OpportunitySource {
         Ok((source, None, None))
     }
 
-    fn from_model_config(
-        model_config: OpportunityModelConfig,
-    ) -> Result<(Self, Option<Vec<String>>, Option<OpportunityOrientation>), String> {
+    fn from_model_config(model_config: OpportunityModelConfig) -> Result<BuildResult, String> {
         match model_config {
             OpportunityModelConfig::ApiSource {
                 opportunity_source,

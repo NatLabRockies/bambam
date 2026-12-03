@@ -125,7 +125,7 @@ mod test {
             self.speed_limit
         }
         fn get_cycleway_tag(&self) -> Option<CyclewayTag> {
-            self.cycleway.clone()
+            self.cycleway
         }
         fn is_walkable(&self) -> bool {
             self.walkable
@@ -176,7 +176,7 @@ mod test {
             footway: false,
             speed_limit: Some(65),
             cycleway: None,
-            linestring: LineString::from(vec![(-105.170016, 39.773648), (-105.165381, 39.774176)]),
+            linestring: LineString::from(vec![(-105.170_01, 39.773648), (-105.165_38, 39.774176)]),
         };
         let src_vertex = TestVertex {
             has_signals: false,
@@ -199,7 +199,7 @@ mod test {
             footway: true,
             speed_limit: None,
             cycleway: None,
-            linestring: LineString::from(vec![(-105.170016, 39.773648), (-105.165381, 39.774176)]),
+            linestring: LineString::from(vec![(-105.170_01, 39.773648), (-105.165_38, 39.774176)]),
         };
         let src_vertex = TestVertex {
             has_signals: false,
@@ -222,7 +222,7 @@ mod test {
             footway: false,
             speed_limit: Some(25),
             cycleway: Some(CyclewayTag::NoDedicatedWithFacilities),
-            linestring: LineString::from(vec![(-105.170016, 39.773648), (-105.165381, 39.774176)]),
+            linestring: LineString::from(vec![(-105.170_01, 39.773648), (-105.165_38, 39.774176)]),
         };
         let src_vertex = TestVertex {
             has_signals: false,
@@ -249,7 +249,7 @@ mod test {
             footway: false,
             speed_limit: Some(45),
             cycleway: None,
-            linestring: LineString::from(vec![(-105.170016, 39.773648), (-105.165381, 39.774176)]),
+            linestring: LineString::from(vec![(-105.170_01, 39.773648), (-105.165_38, 39.774176)]),
         };
         let src_vertex = TestVertex {
             has_signals: false,
@@ -278,7 +278,7 @@ mod test {
             footway: false,
             speed_limit: Some(45),
             cycleway: None,
-            linestring: LineString::from(vec![(-105.170735, 39.773087), (-105.170445, 39.773137)]),
+            linestring: LineString::from(vec![(-105.170_74, 39.773087), (-105.170_45, 39.773137)]),
         };
         // the "buffing" edge
         let neighbor = TestEdge {
@@ -288,7 +288,7 @@ mod test {
             footway: false,
             speed_limit: Some(25),
             cycleway: Some(CyclewayTag::DedicatedWithBuffer),
-            linestring: LineString::from(vec![(-105.170612, 39.773116), (-105.170499, 39.773017)]),
+            linestring: LineString::from(vec![(-105.170_61, 39.773116), (-105.170_5, 39.773017)]),
         };
 
         let src_vertex = TestVertex {

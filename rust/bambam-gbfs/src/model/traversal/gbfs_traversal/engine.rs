@@ -139,9 +139,9 @@ fn process_boarded(
 
 /// traversal is associated with a trip that has not yet boarded GBFS. here we must
 ///   1. pick the best-quality system from the intersecting zones
-///     - ride_start_allowed is true
-///     - best speed
-///     - sort ids lexicagraphically
+///      - ride_start_allowed is true
+///      - best speed
+///      - sort ids lexicagraphically
 ///   2. board with that system_id
 ///   3. process boarded
 fn process_unboarded(

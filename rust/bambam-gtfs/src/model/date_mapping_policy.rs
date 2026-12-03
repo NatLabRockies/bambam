@@ -157,9 +157,7 @@ fn find_nearest_active_date(
     } else {
         step
     };
-    let Some(mut offset) = initial_gap.div_ceil(step).checked_mul(step) else {
-        return None;
-    };
+    let mut offset = initial_gap.div_ceil(step).checked_mul(step)?;
     offset = offset.max(step);
 
     while offset <= tolerance_days {

@@ -506,7 +506,7 @@ fn conflate_single_edge(
     let mut total_overlap_meters = 0.0;
     let mut matched_reference_count = 0usize;
 
-    for candidate in reference_rtree.locate_in_envelope_intersecting(&query_env) {
+    for candidate in reference_rtree.locate_in_envelope_intersecting(query_env) {
         // 1. Cheap wrap-around circular heading filter (<= 45 degrees)
         if circular_heading_diff_deg(open_heading, candidate.mean_heading_deg) > max_heading_diff {
             continue;

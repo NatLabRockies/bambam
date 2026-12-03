@@ -206,7 +206,7 @@ mod tests {
             .serialize_geometry(&geom)
             .expect("wkb serialization failed");
         // WKB is hex-encoded
-        assert!(serialized.len() > 0, "expected non-empty WKB hex string");
+        assert!(!serialized.is_empty(), "expected non-empty WKB hex string");
         let deserialized = fmt
             .deserialize_geometry(&json!(serialized))
             .expect("wkb deserialization failed");

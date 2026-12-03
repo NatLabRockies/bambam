@@ -271,7 +271,7 @@ pub fn proportion_dataset_to_vertices(
         let match_by_vertex = match_iter
             .map(|v| {
                 let point: Point<f32> = geo::Point(v.coordinate.0).convert();
-                polygon_rtree.nearest_neighbor(&point).map(|o| o.data)
+                polygon_rtree.nearest_neighbor(point).map(|o| o.data)
             })
             .collect_vec();
 
@@ -330,7 +330,7 @@ pub fn proportion_dataset_to_vertices(
             desc = "attach point opportunities to vertices"
         );
         for (pt, raw_counts) in point_iter {
-            if let Some(nearest_vert) = vertex_rtree.nearest_neighbor(pt) {
+            if let Some(nearest_vert) = vertex_rtree.nearest_neighbor(*pt) {
                 for (acc, count) in activity_counts[nearest_vert.data]
                     .iter_mut()
                     .zip(raw_counts.iter())

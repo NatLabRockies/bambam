@@ -100,7 +100,7 @@ where
         }
     }
     let file = File::create(output_file)?;
-    let mut writer: Box<dyn Write> = if output_file.ends_with(".gz") {
+    let writer: Box<dyn Write> = if output_file.ends_with(".gz") {
         Box::new(BufWriter::with_capacity(
             1 << 20,
             GzEncoder::new(file, Compression::default()),
@@ -108,7 +108,7 @@ where
     } else {
         Box::new(BufWriter::with_capacity(1 << 20, file))
     };
-    metric.write_csv_header(&mut writer)?;
+    let mut writer = csv::Writer::from_writer(writer);
 
     // Stream target edges in bounded batches, compute modal metric in parallel, and write immediately.
     let mut rdr = open_csv_reader(edges_file)?;

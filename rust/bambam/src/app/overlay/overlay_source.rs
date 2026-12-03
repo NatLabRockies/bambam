@@ -47,15 +47,9 @@ fn read_overlay_shapefile(
 
     let mut processed = vec![];
     for (idx, (shape, record)) in rows.into_iter().enumerate() {
-        let geometry = match shape {
-            shapefile::Shape::Polygon(generic_polygon) => {
-                let mp: geo::MultiPolygon<f64> = generic_polygon.into();
-                geo::Geometry::MultiPolygon(mp)
-            }
-            shapefile::Shape::PolygonM(generic_polygon) => {
-                let mp: geo::MultiPolygon<f64> = generic_polygon.into();
-                geo::Geometry::MultiPolygon(mp)
-            }
+        let multipolygon: Result<geo::MultiPolygon<f64>, _> = match shape {
+            shapefile::Shape::Polygon(generic_polygon) => generic_polygon.try_into(),
+            shapefile::Shape::PolygonM(generic_polygon) => generic_polygon.try_into(),
             _ => {
                 return Err(format!(
                     "unexpected shape type {} found at row {}, must be polygonal",
@@ -64,6 +58,9 @@ fn read_overlay_shapefile(
                 ))
             }
         };
+        let geometry = Geometry::MultiPolygon(multipolygon.map_err(|e| {
+            format!("failed converting polygon at row {idx} in '{overlay_filepath}': {e}")
+        })?);
         let field = record
             .get(id_field)
             .ok_or_else(|| format!("field {id_field} missing from shapefile record"))?;
