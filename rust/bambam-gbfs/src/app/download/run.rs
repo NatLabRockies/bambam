@@ -39,6 +39,7 @@ pub async fn download_one(
 
 /// designed to download from a GBFS system list file such as
 /// <https://github.com/MobilityData/gbfs/blob/master/systems.csv>.
+#[allow(clippy::too_many_arguments)]
 pub async fn batch_download(
     urls: &[String],
     entry_point: EntryPoint,
