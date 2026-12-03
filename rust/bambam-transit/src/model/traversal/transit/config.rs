@@ -42,7 +42,7 @@ pub struct WalkSpeed {
 }
 
 impl WalkSpeed {
-    pub fn to_uom(&self) -> Velocity {
+    pub fn to_uom(self) -> Velocity {
         self.unit.to_uom(self.value)
     }
 }
