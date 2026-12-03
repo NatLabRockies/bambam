@@ -538,7 +538,7 @@ mod test {
         let tree = SearchTree::default();
 
         // mock up some edge_dist, edge_time values
-        let distance = Length::new::<uom::si::length::mile>(3.14159);
+        let distance = Length::new::<uom::si::length::mile>(std::f64::consts::PI);
         state_model
             .set_distance(&mut state, "edge_distance", &distance)
             .expect("test invariant failed: could not assign edge_distance");
