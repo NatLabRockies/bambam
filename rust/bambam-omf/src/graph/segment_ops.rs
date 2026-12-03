@@ -530,10 +530,11 @@ mod tests {
         let bbox: OvertureMapsBbox =
             serde_json::from_str(r#"{"xmin": 0.0, "xmax": 1.0, "ymin": 0.0, "ymax": 1.0}"#)
                 .expect("test invariant failed, unable to mock bbox of record");
-        let mut record = TransportationSegmentRecord::default();
-        record.access_restrictions = access_restrictions;
-        record.bbox = bbox;
-        record
+        TransportationSegmentRecord {
+            access_restrictions,
+            bbox,
+            ..Default::default()
+        }
     }
 
     /// Helper to create a simple access restriction with only heading constraint

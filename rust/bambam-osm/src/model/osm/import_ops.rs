@@ -877,7 +877,7 @@ mod tests {
             OsmNodeId(3),
             OsmNodeData {
                 osmid: OsmNodeId(3),
-                x: -104.9980,
+                x: -104.998,
                 y: 39.7500,
                 ..Default::default()
             },
@@ -895,7 +895,7 @@ mod tests {
             OsmNodeId(11),
             OsmNodeData {
                 osmid: OsmNodeId(11),
-                x: -104.9980,
+                x: -104.998,
                 y: 39.75003,
                 ..Default::default()
             },
@@ -982,7 +982,7 @@ mod tests {
             OsmNodeId(2),
             OsmNodeData {
                 osmid: OsmNodeId(2),
-                x: -104.9990,
+                x: -104.999,
                 y: 39.7500,
                 ..Default::default()
             },
