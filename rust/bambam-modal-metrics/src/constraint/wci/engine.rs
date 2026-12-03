@@ -21,7 +21,7 @@ impl TryFrom<WciConfig> for WciEngine {
 
     fn try_from(config: WciConfig) -> Result<Self, Self::Error> {
         let input_file = Path::new(&config.wci_input_file);
-        let values = if input_file.ends_with(".gz") {
+        let values = if input_file.extension().is_some_and(|ext| ext == "gz") {
             read_flat(input_file)?
         } else {
             read_csv(input_file)?
