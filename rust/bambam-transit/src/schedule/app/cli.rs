@@ -1,6 +1,7 @@
 //! GTFS archive pre-processing scripts for bambam-transit modeling.
 //! see <https://github.com/MobilityData/mobility-database-catalogs> for
 //! information on the mobility database catalog listing.
+use crate::schedule::app::inspect::{run_inspect, InspectArgs};
 use crate::schedule::bundle_ops::ProcessBundlesConfig;
 use crate::schedule::distance_calculation_policy::DistanceCalculationPolicy;
 use crate::schedule::schedule_error::ScheduleError;
@@ -137,6 +138,8 @@ pub enum GtfsOperation {
         #[arg(long, value_enum, default_value_t = ScheduleOutputFormat::Rkyv)]
         schedule_output_format: ScheduleOutputFormat,
     },
+    /// Inspect the contents and departures of a serialized transit `.rkyv` timetable (`EdgeTimetable`)
+    Inspect(InspectArgs),
 }
 
 // /// helper function for date deserialization in clap
@@ -266,6 +269,9 @@ impl GtfsOperation {
                     bundle_ops::write_bundle(&merged, config.clone())
                         .expect("failure writing GTFS bundle");
                 }
+            }
+            GtfsOperation::Inspect(args) => {
+                run_inspect(args).unwrap_or_else(|e| panic!("failure inspecting timetable: {e}"));
             }
         }
     }
