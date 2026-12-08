@@ -251,8 +251,8 @@ pub fn build_inspection_report(
             .entry(dep.src_departure_time.time().hour())
             .or_insert(0) += 1;
 
-        let travel_secs = (dep.dst_arrival_time - dep.src_departure_time).num_milliseconds() as f64
-            / 1000.0;
+        let travel_secs =
+            (dep.dst_arrival_time - dep.src_departure_time).num_milliseconds() as f64 / 1000.0;
         min_travel = min_travel.min(travel_secs);
         max_travel = max_travel.max(travel_secs);
         sum_travel += travel_secs;
@@ -316,9 +316,9 @@ pub fn build_inspection_report(
                 reachable_edges += 1;
                 let wait_secs =
                     (dep.src_departure_time - query_dt).num_milliseconds() as f64 / 1000.0;
-                let travel_secs =
-                    (dep.dst_arrival_time - dep.src_departure_time).num_milliseconds() as f64
-                        / 1000.0;
+                let travel_secs = (dep.dst_arrival_time - dep.src_departure_time).num_milliseconds()
+                    as f64
+                    / 1000.0;
                 let total_secs = wait_secs + travel_secs;
 
                 min_wait = min_wait.min(wait_secs);
@@ -403,9 +403,9 @@ pub fn build_inspection_report(
                 .map(|(route_label, dep, boarding_delay)| {
                     let wait_secs =
                         (dep.src_departure_time - query_dt).num_milliseconds() as f64 / 1000.0;
-                    let travel_secs =
-                        (dep.dst_arrival_time - dep.src_departure_time).num_milliseconds() as f64
-                            / 1000.0;
+                    let travel_secs = (dep.dst_arrival_time - dep.src_departure_time)
+                        .num_milliseconds() as f64
+                        / 1000.0;
                     let fq_route_id = usize::try_from(route_label)
                         .ok()
                         .and_then(|idx| timetable.fq_route_ids.get(idx).cloned());
@@ -486,8 +486,10 @@ pub fn build_inspection_report(
 
     let route_matches = if let Some(pattern) = &args.route {
         let needle = pattern.to_lowercase();
-        let mut stats_by_route: BTreeMap<usize, (usize, usize, Option<NaiveDateTime>, Option<NaiveDateTime>)> =
-            BTreeMap::new();
+        let mut stats_by_route: BTreeMap<
+            usize,
+            (usize, usize, Option<NaiveDateTime>, Option<NaiveDateTime>),
+        > = BTreeMap::new();
 
         for sched in &timetable.route_schedules {
             if let Ok(idx) = usize::try_from(sched.route_label) {
@@ -524,17 +526,16 @@ pub fn build_inspection_report(
         let matches: Vec<RouteMatchSummary> = stats_by_route
             .into_iter()
             .take(args.limit)
-            .map(|(idx, (edges_served, total_departures, first_dep, last_arr))| {
-                RouteMatchSummary {
+            .map(
+                |(idx, (edges_served, total_departures, first_dep, last_arr))| RouteMatchSummary {
                     route_label: idx,
                     fq_route_id: timetable.fq_route_ids[idx].clone(),
                     edges_served,
                     total_departures,
-                    first_departure: first_dep
-                        .map(|d| d.format(APP_DATETIME_FORMAT).to_string()),
+                    first_departure: first_dep.map(|d| d.format(APP_DATETIME_FORMAT).to_string()),
                     last_arrival: last_arr.map(|d| d.format(APP_DATETIME_FORMAT).to_string()),
-                }
-            })
+                },
+            )
             .collect();
 
         Some(matches)
@@ -607,10 +608,7 @@ fn print_human_report(report: &TimetableInspectionReport, limit: usize) {
         "Edges:                  {} total ({} active, {} empty)",
         report.num_edges, report.active_edges, report.empty_edges
     );
-    println!(
-        "Route schedules (CSR):  {}",
-        report.num_route_schedules
-    );
+    println!("Route schedules (CSR):  {}", report.num_route_schedules);
     println!(
         "Unique routes:          {} active ({} in fq_route_ids catalog)",
         report.unique_active_routes, report.catalog_fq_route_ids
@@ -923,4 +921,3 @@ mod tests {
         let _ = std::fs::remove_dir_all(&temp_dir);
     }
 }
-
