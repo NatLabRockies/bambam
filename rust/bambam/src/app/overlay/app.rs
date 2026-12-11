@@ -106,7 +106,11 @@ pub fn run(
     }
 
     let len = outputs.len();
-    let write_iter = tqdm!(outputs.into_iter(), desc = "writing partitioned datasets", total = len);
+    let write_iter = tqdm!(
+        outputs.into_iter(),
+        desc = "writing partitioned datasets",
+        total = len
+    );
     for (out_filename, raw_rows) in write_iter {
         let out_filepath = output_directory.join(out_filename);
         let mut output_writer = csv::Writer::from_path(&out_filepath).map_err(|e| {
