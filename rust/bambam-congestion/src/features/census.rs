@@ -15,7 +15,7 @@ use bamcensus_core::{
         identifier::{Geoid, HasGeoidString},
         spatial::RegionFilter,
     },
-    ops::http::build_retry_client,
+    ops::http::RetryClient,
 };
 use flate2::{read::GzDecoder, write::GzEncoder, Compression};
 use geo::{Area, BoundingRect, Contains, Coord, Geometry, MultiPolygon, Point, Polygon, Rect};
@@ -330,7 +330,7 @@ pub fn load_census_bamcensus(
         })?;
 
     let (acs_res, lodes_res) = runtime.block_on(async {
-        let client = build_retry_client();
+        let client = RetryClient::default();
         let acs = acs_tiger::run_region_with_client(&client, &acs_region_params)
             .await
             .map_err(|e| {
