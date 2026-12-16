@@ -1,4 +1,4 @@
-use crate::app::overlay::GeometryColumnType;
+use crate::app::overlay::{GeometryColumnType, GeometryFormat};
 use bamcensus_core::{
     model::identifier::{Geoid, HasGeoidString},
     ops::http::RetryClient,
@@ -99,9 +99,20 @@ fn read_overlay_csv(
     } else {
         Box::new(overlay_file)
     };
+    let trim = if matches!(
+        geometry_column,
+        GeometryColumnType::Geometry {
+            format: GeometryFormat::ByteWkb,
+            ..
+        }
+    ) {
+        csv::Trim::Headers
+    } else {
+        csv::Trim::Fields
+    };
     let mut overlay_reader = csv::ReaderBuilder::new()
         .has_headers(true)
-        .trim(csv::Trim::Fields)
+        .trim(trim)
         .from_reader(r);
 
     let overlay_header_record = overlay_reader.headers().map_err(|e| e.to_string())?.clone();
@@ -115,13 +126,16 @@ fn read_overlay_csv(
         .ok_or_else(|| format!("overlay file missing {id_column} column"))?;
 
     let overlay_data = overlay_reader
-        .records()
+        .byte_records()
         .enumerate()
         .map(|(idx, r)| {
             let row = r.map_err(|e| e.to_string())?;
-            let id = row
+            let id_bytes = row
                 .get(*overlay_id_idx)
-                .ok_or_else(|| format!("row {idx} missing id index"))?
+                .ok_or_else(|| format!("row {idx} missing id index"))?;
+            let id = std::str::from_utf8(id_bytes)
+                .map_err(|e| format!("row {idx} id is not valid UTF-8: {e}"))?
+                .trim()
                 .to_string();
             let geometry = geometry_column
                 .get_geometry(&row, &overlay_headers)

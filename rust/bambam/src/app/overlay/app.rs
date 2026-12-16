@@ -1,6 +1,6 @@
 use super::OverlayOperation;
 use crate::app::overlay::{GeometryColumnType, GeometryFormat, Grouping, OverlaySource};
-use csv::{Reader, StringRecord};
+use csv::{ByteRecord, Reader, StringRecord};
 use geo::Geometry;
 use itertools::Itertools;
 use kdam::{tqdm, BarBuilder, BarExt};
@@ -46,9 +46,20 @@ pub fn run(
 
     let mut file = std::fs::File::open(bambam_filepath)
         .map_err(|e| format!("failure reading {bambam_filepath}: {e}"))?;
+    let trim = if matches!(
+        col_type,
+        GeometryColumnType::Geometry {
+            format: GeometryFormat::ByteWkb,
+            ..
+        }
+    ) {
+        csv::Trim::Headers
+    } else {
+        csv::Trim::Fields
+    };
     let mut reader = csv::ReaderBuilder::new()
         .has_headers(true)
-        .trim(csv::Trim::Fields)
+        .trim(trim)
         .from_reader(file);
 
     let (header_record, headers) = build_header_lookup(&mut reader)?;
@@ -62,17 +73,20 @@ pub fn run(
         })
         .collect::<Result<Vec<_>, _>>()?;
 
-    let grouped_rows: Vec<(String, (StringRecord, Geometry))> =
+    let grouped_rows: Vec<(String, (ByteRecord, Geometry))> =
         spatial_lookup(reader, overlay.clone(), &headers, col_type, verbose)?;
 
-    let mut grouped_lookup: HashMap<Grouping, (Geometry, Vec<StringRecord>)> = HashMap::new();
+    let mut grouped_lookup: HashMap<Grouping, (Geometry, Vec<ByteRecord>)> = HashMap::new();
     for (geoid, (row, _geom)) in grouped_rows.into_iter() {
         let values = group_col_indices
             .iter()
             .map(|&idx| {
-                row.get(idx)
-                    .map(str::to_string)
-                    .ok_or_else(|| format!("row missing group-by column index {idx}"))
+                let bytes = row
+                    .get(idx)
+                    .ok_or_else(|| format!("row missing group-by column index {idx}"))?;
+                std::str::from_utf8(bytes)
+                    .map(|s| s.trim().to_string())
+                    .map_err(|e| format!("group-by column index {idx} is not valid UTF-8: {e}"))
             })
             .collect::<Result<Vec<_>, _>>()?;
         let grouping = Grouping::new(geoid, values);
@@ -134,7 +148,7 @@ pub fn run(
     Ok(())
 }
 
-type SpatialLookupResult = Result<Vec<(String, (csv::StringRecord, Geometry))>, String>;
+type SpatialLookupResult = Result<Vec<(String, (csv::ByteRecord, Geometry))>, String>;
 
 /// performs batch geospatial intersection operations to assign each [`MepRow`] its
 /// grouping identifier (GEOID). run in parallel over the rows argument, a chunk of
@@ -146,7 +160,7 @@ fn spatial_lookup(
     col_type: &GeometryColumnType,
     verbose: bool,
 ) -> SpatialLookupResult {
-    let iter = tqdm!(reader.into_records(), desc = "spatial lookup");
+    let iter = tqdm!(reader.into_byte_records(), desc = "spatial lookup");
 
     let mut result = vec![];
     for (idx, row_result) in iter.enumerate() {
@@ -407,5 +421,77 @@ mod tests {
             id_column: "id".to_string(),
         };
         assert!(bad_source.build().is_err());
+    }
+
+    #[test]
+    fn overlay_csv_and_input_support_non_utf8_byte_wkb() {
+        use geozero::ToWkb;
+
+        let dir = tempdir().unwrap();
+        let poly = geo::Polygon::new(
+            geo::LineString::from(vec![
+                (-105.5, 39.5),
+                (-104.5, 39.5),
+                (-104.5, 40.5),
+                (-105.5, 40.5),
+                (-105.5, 39.5),
+            ]),
+            vec![],
+        );
+        let poly_wkb = geo::Geometry::Polygon(poly)
+            .to_wkb(geozero::CoordDimensions::xy())
+            .unwrap();
+        assert!(std::str::from_utf8(&poly_wkb).is_err());
+
+        let overlay_path = dir.path().join("overlay_byte_wkb.csv");
+        let mut overlay_writer = csv::Writer::from_path(&overlay_path).unwrap();
+        overlay_writer.write_record(["id", "geom_wkb"]).unwrap();
+        overlay_writer
+            .write_record([b"zone1".as_slice(), poly_wkb.as_slice()])
+            .unwrap();
+        overlay_writer.flush().unwrap();
+
+        let source = OverlaySource::Csv {
+            file: overlay_path.to_string_lossy().into_owned(),
+            geometry_column: GeometryColumnType::Geometry {
+                col: "geom_wkb".to_string(),
+                format: GeometryFormat::ByteWkb,
+            },
+            id_column: "id".to_string(),
+        };
+        let built = source.build().unwrap();
+        assert_eq!(built.len(), 1);
+        assert_eq!(built[0].1, "zone1");
+
+        let pt_wkb = geo::Geometry::Point(geo::Point::new(-105.0, 40.0))
+            .to_wkb(geozero::CoordDimensions::xy())
+            .unwrap();
+        assert!(std::str::from_utf8(&pt_wkb).is_err());
+
+        let data_path = dir.path().join("bambam_byte_wkb.csv");
+        let mut data_writer = csv::Writer::from_path(&data_path).unwrap();
+        data_writer.write_record(["geom", "mode"]).unwrap();
+        data_writer
+            .write_record([pt_wkb.as_slice(), b"walk".as_slice()])
+            .unwrap();
+        data_writer.flush().unwrap();
+
+        let out_dir = dir.path().join("out");
+        let col_type = GeometryColumnType::Geometry {
+            col: "geom".to_string(),
+            format: GeometryFormat::ByteWkb,
+        };
+        run(
+            data_path.to_str().unwrap(),
+            out_dir.to_str().unwrap(),
+            &source,
+            &col_type,
+            &OverlayOperation::Intersection,
+            &["mode".to_string()],
+            false,
+        )
+        .unwrap();
+
+        assert!(out_dir.join("zone1-walk.csv").exists());
     }
 }
