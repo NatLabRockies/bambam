@@ -57,11 +57,10 @@ impl GeometryColumnType {
                     .ok_or_else(|| format!("row missing {col} column at index {geom_idx}"))?;
                 // remove enquoted values. for WKT, the first value cannot be a '"'; for WKB, the first value
                 // cannot be a 0x22 but the last value can be.
-                let geom_str = if geom_str.starts_with('"') {
-                    geom_str.trim_matches('"')
-                } else {
-                    geom_str
-                };
+                let geom_str = geom_str
+                    .strip_prefix('"')
+                    .and_then(|s| s.strip_suffix('"'))
+                    .unwrap_or(geom_str);
 
                 match format {
                     GeometryFormat::Wkt => Wkt(geom_str).to_geo().map_err(|e| {
