@@ -7,7 +7,7 @@ use kdam::{tqdm, BarBuilder, BarExt};
 use rayon::prelude::*;
 use routee_compass_core::util::{fs::read_utils, geo::PolygonalRTree};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs::File,
     path::Path,
     sync::{Arc, Mutex},
@@ -23,6 +23,7 @@ pub fn run(
     overlay_source: &OverlaySource,
     col_type: &GeometryColumnType,
     _: &OverlayOperation,
+    group_by_cols: &[String],
     verbose: bool,
 ) -> Result<(), String> {
     // fail early if IO error from read/write destinations
@@ -51,37 +52,66 @@ pub fn run(
         .from_reader(file);
 
     let (header_record, headers) = build_header_lookup(&mut reader)?;
+    let group_col_indices: Vec<usize> = group_by_cols
+        .iter()
+        .map(|col| {
+            headers
+                .get(col)
+                .copied()
+                .ok_or_else(|| format!("group-by column '{col}' not found in CSV headers"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
 
     let grouped_rows: Vec<(String, (StringRecord, Geometry))> =
         spatial_lookup(reader, overlay.clone(), &headers, col_type, verbose)?;
 
-    let mut grouped_lookup: HashMap<String, (Geometry, Vec<StringRecord>)> = HashMap::new();
-    for (grouping, (row, geom)) in grouped_rows.into_iter() {
+    let mut grouped_lookup: HashMap<Grouping, (Geometry, Vec<StringRecord>)> = HashMap::new();
+    for (geoid, (row, _geom)) in grouped_rows.into_iter() {
+        let values = group_col_indices
+            .iter()
+            .map(|&idx| {
+                row.get(idx)
+                    .map(str::to_string)
+                    .ok_or_else(|| format!("row missing group-by column index {idx}"))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let grouping = Grouping::new(geoid, values);
         match grouped_lookup.get_mut(&grouping) {
             Some((_, v)) => v.push(row),
             None => {
-                let geometry = overlay_lookup.get(&grouping).ok_or_else(|| {
+                let geometry = overlay_lookup.get(&grouping.identifier).ok_or_else(|| {
                     format!(
                         "internal error, lookup missing geometry entry for id '{}'",
-                        grouping
+                        grouping.identifier
                     )
                 })?;
-                let _ = grouped_lookup.insert(grouping.clone(), (geometry.clone(), vec![row]));
+                let _ = grouped_lookup.insert(grouping, (geometry.clone(), vec![row]));
             }
         }
     }
 
-    let len = grouped_lookup.len();
+    let mut seen_filenames = HashSet::with_capacity(grouped_lookup.len());
+    let mut outputs = Vec::with_capacity(grouped_lookup.len());
+    for (grouping, (_, raw_rows)) in grouped_lookup
+        .into_iter()
+        .sorted_by_cached_key(|(k, _)| k.clone())
+    {
+        let out_filename = grouping.sanitized_filename();
+        if !seen_filenames.insert(out_filename.clone()) {
+            return Err(format!(
+                "filename collision after sanitization: multiple groups map to '{out_filename}'"
+            ));
+        }
+        outputs.push((out_filename, raw_rows));
+    }
+
+    let len = outputs.len();
     let write_iter = tqdm!(
-        grouped_lookup
-            .into_iter()
-            .sorted_by_cached_key(|(k, _)| k.clone()),
+        outputs.into_iter(),
         desc = "writing partitioned datasets",
         total = len
     );
-    for (id, (overlay, raw_rows)) in write_iter {
-        let id_sani = sanitize_filename::sanitize(&id);
-        let out_filename = format!("{id_sani}.csv");
+    for (out_filename, raw_rows) in write_iter {
         let out_filepath = output_directory.join(out_filename);
         let mut output_writer = csv::Writer::from_path(&out_filepath).map_err(|e| {
             format!(
@@ -162,4 +192,160 @@ pub fn build_header_lookup(
         .collect::<HashMap<_, _>>();
 
     Ok((headers, lookup))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use tempfile::tempdir;
+
+    fn write_test_fixtures(dir: &Path) -> (String, OverlaySource) {
+        let overlay_path = dir.join("overlay.csv");
+        let mut overlay_file = File::create(&overlay_path).unwrap();
+        writeln!(overlay_file, "id,geometry").unwrap();
+        writeln!(
+            overlay_file,
+            "zone1,\"POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))\""
+        )
+        .unwrap();
+
+        let data_path = dir.join("bambam.csv");
+        let mut data_file = File::create(&data_path).unwrap();
+        writeln!(data_file, "x,y,mode,grid_id,val").unwrap();
+        writeln!(data_file, "1.0,1.0,walk,g1,10").unwrap();
+        writeln!(data_file, "2.0,2.0,walk,g1,20").unwrap();
+        writeln!(data_file, "3.0,3.0,light rail,g 2,30").unwrap();
+
+        let source = OverlaySource::Csv {
+            file: overlay_path.to_string_lossy().into_owned(),
+            geometry_column: "geometry".to_string(),
+            id_column: "id".to_string(),
+        };
+        (data_path.to_string_lossy().into_owned(), source)
+    }
+
+    #[test]
+    fn run_without_group_by_writes_single_file_per_geometry() {
+        let dir = tempdir().unwrap();
+        let (data_path, source) = write_test_fixtures(dir.path());
+        let out_dir = dir.path().join("out");
+        let col_type = GeometryColumnType::Xy {
+            x: "x".to_string(),
+            y: "y".to_string(),
+        };
+
+        run(
+            &data_path,
+            out_dir.to_str().unwrap(),
+            &source,
+            &col_type,
+            &OverlayOperation::Intersection,
+            &[],
+            false,
+        )
+        .unwrap();
+
+        let out_file = out_dir.join("zone1.csv");
+        assert!(out_file.exists());
+        let contents = std::fs::read_to_string(out_file).unwrap();
+        assert_eq!(contents.lines().count(), 4);
+    }
+
+    #[test]
+    fn run_with_multiple_group_by_columns_partitions_and_sanitizes() {
+        let dir = tempdir().unwrap();
+        let (data_path, source) = write_test_fixtures(dir.path());
+        let out_dir = dir.path().join("out");
+        let col_type = GeometryColumnType::Xy {
+            x: "x".to_string(),
+            y: "y".to_string(),
+        };
+        let group_by = vec!["mode".to_string(), "grid_id".to_string()];
+
+        run(
+            &data_path,
+            out_dir.to_str().unwrap(),
+            &source,
+            &col_type,
+            &OverlayOperation::Intersection,
+            &group_by,
+            false,
+        )
+        .unwrap();
+
+        let f1 = out_dir.join("zone1-walk-g1.csv");
+        let f2 = out_dir.join("zone1-light_rail-g_2.csv");
+        assert!(f1.exists());
+        assert!(f2.exists());
+        assert_eq!(std::fs::read_to_string(f1).unwrap().lines().count(), 3);
+        assert_eq!(std::fs::read_to_string(f2).unwrap().lines().count(), 2);
+    }
+
+    #[test]
+    fn run_with_missing_group_by_column_errors() {
+        let dir = tempdir().unwrap();
+        let (data_path, source) = write_test_fixtures(dir.path());
+        let out_dir = dir.path().join("out");
+        let col_type = GeometryColumnType::Xy {
+            x: "x".to_string(),
+            y: "y".to_string(),
+        };
+        let group_by = vec!["nonexistent".to_string()];
+
+        let err = run(
+            &data_path,
+            out_dir.to_str().unwrap(),
+            &source,
+            &col_type,
+            &OverlayOperation::Intersection,
+            &group_by,
+            false,
+        )
+        .unwrap_err();
+        assert!(err.contains("nonexistent"));
+    }
+
+    #[test]
+    fn run_detects_sanitized_filename_collision() {
+        let dir = tempdir().unwrap();
+        let overlay_path = dir.path().join("overlay.csv");
+        let mut overlay_file = File::create(&overlay_path).unwrap();
+        writeln!(overlay_file, "id,geometry").unwrap();
+        writeln!(
+            overlay_file,
+            "zone1,\"POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))\""
+        )
+        .unwrap();
+
+        let data_path = dir.path().join("bambam.csv");
+        let mut data_file = File::create(&data_path).unwrap();
+        writeln!(data_file, "x,y,mode").unwrap();
+        writeln!(data_file, "1.0,1.0,a/b").unwrap();
+        writeln!(data_file, "2.0,2.0,ab").unwrap();
+
+        let source = OverlaySource::Csv {
+            file: overlay_path.to_string_lossy().into_owned(),
+            geometry_column: "geometry".to_string(),
+            id_column: "id".to_string(),
+        };
+        let out_dir = dir.path().join("out");
+        let col_type = GeometryColumnType::Xy {
+            x: "x".to_string(),
+            y: "y".to_string(),
+        };
+        let group_by = vec!["mode".to_string()];
+
+        let err = run(
+            data_path.to_str().unwrap(),
+            out_dir.to_str().unwrap(),
+            &source,
+            &col_type,
+            &OverlayOperation::Intersection,
+            &group_by,
+            false,
+        )
+        .unwrap_err();
+        assert!(err.contains("collision"));
+    }
 }

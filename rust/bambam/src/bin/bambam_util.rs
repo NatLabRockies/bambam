@@ -206,6 +206,10 @@ pub enum App {
         /// removing values such as forward slashes that could have unintended effects.
         #[arg(long, default_value_t = String::from("GEOID"))]
         id_field: String,
+        /// optional comma-delimited list of additional column names to partition outputs by
+        /// (e.g., "mode,grid_id" produces files named "{id}-{mode}-{grid_id}.csv")
+        #[arg(long)]
+        group_by: Option<String>,
         /// if true, log if any rows fail to match the provided overlay dataset
         #[arg(long)]
         verbose: bool,
@@ -619,6 +623,7 @@ impl App {
                 geomfmt: geomformat,
                 how,
                 id_field,
+                group_by,
                 verbose,
             } => {
                 let col_type = GeometryColumnType::new(
@@ -631,12 +636,22 @@ impl App {
                     file: overlay_filepath.clone(),
                     id_field: id_field.clone(),
                 };
+                let group_by_cols: Vec<String> = group_by
+                    .as_deref()
+                    .map(|s| {
+                        s.split(',')
+                            .map(|c| c.trim().to_string())
+                            .filter(|c| !c.is_empty())
+                            .collect()
+                    })
+                    .unwrap_or_default();
                 overlay::run(
                     bambam_output_filepath,
                     output_directory,
                     &overlay_source,
                     &col_type,
                     how,
+                    &group_by_cols,
                     *verbose,
                 )
             }
