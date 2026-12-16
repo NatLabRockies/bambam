@@ -42,9 +42,9 @@ impl GeometryColumnType {
         }
     }
 
-    pub fn get_point(
+    pub fn get_geometry(
         &self,
-        row: &csv::StringRecord,
+        row: &csv::ByteRecord,
         lookup: &HashMap<String, usize>,
     ) -> Result<Geometry, String> {
         match self {
@@ -52,33 +52,40 @@ impl GeometryColumnType {
                 let geom_idx = lookup
                     .get(col)
                     .ok_or_else(|| format!("header missing {col} column"))?;
-                let mut geom_str = row
+                let geom_bytes = row
                     .get(*geom_idx)
                     .ok_or_else(|| format!("row missing {col} column at index {geom_idx}"))?;
                 // remove enquoted values. for WKT, the first value cannot be a '"'; for WKB, the first value
                 // cannot be a 0x22 but the last value can be.
-                if geom_str.starts_with("\"") {
-                    geom_str.trim_start_matches("\"").trim_end_matches("\"");
-                }
+                let geom_bytes = geom_bytes
+                    .strip_prefix(b"\"")
+                    .and_then(|s| s.strip_suffix(b"\""))
+                    .unwrap_or(geom_bytes);
 
                 match format {
-                    GeometryFormat::Wkt => Wkt(geom_str).to_geo().map_err(|e| {
-                        format!(
-                            "value '{geom_str}' at column {col} is not a valid WKT geometry: {e}"
-                        )
-                    }),
+                    GeometryFormat::Wkt => {
+                        let geom_str = std::str::from_utf8(geom_bytes).map_err(|e| {
+                            format!("value at column {col} is not valid UTF-8: {e}")
+                        })?;
+                        Wkt(geom_str).to_geo().map_err(|e| {
+                            format!(
+                                "value '{geom_str}' at column {col} is not a valid WKT geometry: {e}"
+                            )
+                        })
+                    }
                     GeometryFormat::Wkb => {
-                        let geom_bytes = hex::decode(geom_str).map_err(|e| {
+                        let geom_str = std::str::from_utf8(geom_bytes).map_err(|e| {
+                            format!("value at column {col} is not valid UTF-8: {e}")
+                        })?;
+                        let decoded = hex::decode(geom_str).map_err(|e| {
                             format!("value '{geom_str}' at column {col} is not hex-encoded: {e}")
                         })?;
-                        Wkb(geom_bytes).to_geo().map_err(|e| {
+                        Wkb(decoded).to_geo().map_err(|e| {
                             format!("value '{geom_str}' at column {col} is not a valid WKB geometry: {e}")
                         })
                     }
-                    GeometryFormat::ByteWkb => Wkb(geom_str).to_geo().map_err(|e| {
-                        format!(
-                            "value '{geom_str}' at column {col} is not a valid WKB geometry: {e}"
-                        )
+                    GeometryFormat::ByteWkb => Wkb(geom_bytes).to_geo().map_err(|e| {
+                        format!("value at column {col} is not a valid WKB geometry: {e}")
                     }),
                 }
             }
@@ -89,12 +96,16 @@ impl GeometryColumnType {
                 let y_idx = lookup
                     .get(y)
                     .ok_or_else(|| format!("header missing {y} column"))?;
-                let x_str = row
+                let x_bytes = row
                     .get(*x_idx)
                     .ok_or_else(|| format!("row missing {x} column at index {x_idx}"))?;
-                let y_str = row
+                let y_bytes = row
                     .get(*y_idx)
                     .ok_or_else(|| format!("row missing {y} column at index {y_idx}"))?;
+                let x_str = std::str::from_utf8(x_bytes)
+                    .map_err(|e| format!("row has non-UTF-8 {x} value: {e}"))?;
+                let y_str = std::str::from_utf8(y_bytes)
+                    .map_err(|e| format!("row has non-UTF-8 {y} value: {e}"))?;
                 let x_val = x_str
                     .parse()
                     .map_err(|e| format!("row has invalid {x} value of {x_str}: {e}"))?;

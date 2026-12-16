@@ -14,7 +14,7 @@ use bambam_network::{
     EdgeCompleteRecord, VertexCompleteRecord, COMPLETE_EDGES_FILENAME, COMPLETE_VERTEX_FILENAME,
 };
 use bambam_osm::model::osm::graph::{OsmNodeDataSerializable, OsmWayDataSerializable};
-use clap::{Parser, Subcommand};
+use clap::{Args, Parser, Subcommand};
 #[derive(Parser)]
 #[command(author, version, about, long_about = None)]
 #[command(propagate_version = true)]
@@ -172,47 +172,12 @@ pub enum App {
         // activity_categories: String,
     },
     #[command(
-        name = "overlay-shapefile",
+        name = "overlay",
         about = "partition the BAMBAM output into another dataset of geospatial boundaries"
     )]
-    OverlayShapefile {
-        /// a CSV file containing a bambam output
-        bambam_output_filepath: String,
-        /// a path to the overlay boundary dataset, such as a shapefile
-        overlay_filepath: String,
-        /// file path to write the result dataset
-        output_directory: String,
-        /// used for specifying column name for the geometry x value. do not combine with
-        /// geomcol argument.
-        #[arg(long)]
-        xcol: Option<String>,
-        /// used for specifying column name for the geometry y value. do not combine with
-        /// geomcol argument.
-        #[arg(long)]
-        ycol: Option<String>,
-        /// used for specifying column name for the geometry. do not combine with xcol or
-        /// ycol arguments.
-        #[arg(long)]
-        geomcol: Option<String>,
-        /// used for specifying the geometry type of the value stored at geomcol do not combine
-        /// with xcol or ycol arguments.
-        #[arg(long)]
-        geomfmt: Option<GeometryFormat>,
-        /// overlay method to apply
-        #[arg(long, default_value_t = OverlayOperation::Intersection)]
-        how: OverlayOperation,
-        /// name of the id field in the shapefile, used to create the output filepath
-        /// for each partitioned dataset. values will be re-encoded for the filesystem,
-        /// removing values such as forward slashes that could have unintended effects.
-        #[arg(long, default_value_t = String::from("GEOID"))]
-        id_field: String,
-        /// optional comma-delimited list of additional column names to partition outputs by
-        /// (e.g., "mode,grid_id" produces files named "{id}-{mode}-{grid_id}.csv")
-        #[arg(long)]
-        group_by: Option<String>,
-        /// if true, log if any rows fail to match the provided overlay dataset
-        #[arg(long)]
-        verbose: bool,
+    Overlay {
+        #[command(subcommand)]
+        command: OverlayCommand,
     },
     #[command(
         name = "gtfs-config",
@@ -613,48 +578,7 @@ impl App {
             )
             .map_err(|e| e.to_string()),
 
-            Self::OverlayShapefile {
-                bambam_output_filepath,
-                overlay_filepath,
-                output_directory,
-                xcol: x_column,
-                ycol: y_column,
-                geomcol,
-                geomfmt: geomformat,
-                how,
-                id_field,
-                group_by,
-                verbose,
-            } => {
-                let col_type = GeometryColumnType::new(
-                    x_column.as_ref(),
-                    y_column.as_ref(),
-                    geomcol.as_ref(),
-                    geomformat.as_ref(),
-                )?;
-                let overlay_source = OverlaySource::Shapefile {
-                    file: overlay_filepath.clone(),
-                    id_field: id_field.clone(),
-                };
-                let group_by_cols: Vec<String> = group_by
-                    .as_deref()
-                    .map(|s| {
-                        s.split(',')
-                            .map(|c| c.trim().to_string())
-                            .filter(|c| !c.is_empty())
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                overlay::run(
-                    bambam_output_filepath,
-                    output_directory,
-                    &overlay_source,
-                    &col_type,
-                    how,
-                    &group_by_cols,
-                    *verbose,
-                )
-            }
+            Self::Overlay { command } => command.run(),
             App::GtfsFlexConfigApp(app) => app
                 .clone() // shouldn't happen, App::run should pass owned self.
                 .run()
@@ -923,6 +847,173 @@ fn is_edge_complete_record_csv(edges_file: &str) -> Result<bool, String> {
     )
 }
 
+#[derive(Args, Clone, Debug)]
+pub struct CommonOverlayArgs {
+    /// a CSV file containing a bambam output
+    pub bambam_output_filepath: String,
+    /// file path to write the result dataset
+    pub output_directory: String,
+    /// used for specifying column name for the geometry x value in the input BAMBAM file.
+    /// do not combine with --input-geometry-column.
+    #[arg(long)]
+    pub input_xcol: Option<String>,
+    /// used for specifying column name for the geometry y value in the input BAMBAM file.
+    /// do not combine with --input-geometry-column.
+    #[arg(long)]
+    pub input_ycol: Option<String>,
+    /// used for specifying column name for the geometry in the input BAMBAM file.
+    /// do not combine with --input-xcol or --input-ycol.
+    #[arg(long)]
+    pub input_geometry_column: Option<String>,
+    /// used for specifying the geometry format of the value stored at --input-geometry-column.
+    /// do not combine with --input-xcol or --input-ycol.
+    #[arg(long)]
+    pub input_geometry_format: Option<GeometryFormat>,
+    /// overlay method to apply
+    #[arg(long, default_value_t = OverlayOperation::Intersection)]
+    pub how: OverlayOperation,
+    /// optional comma-delimited list of additional column names to partition outputs by
+    /// (e.g., "mode,grid_id" produces files named "{id}-{mode}-{grid_id}.csv")
+    #[arg(long)]
+    pub group_by: Option<String>,
+    /// if true, log if any rows fail to match the provided overlay dataset
+    #[arg(long)]
+    pub verbose: bool,
+}
+
+#[derive(Subcommand, Clone)]
+pub enum OverlayCommand {
+    /// partition BAMBAM output using polygonal geometries from a CSV (or .csv.gz) file
+    #[command(name = "csv")]
+    Csv {
+        #[command(flatten)]
+        common: CommonOverlayArgs,
+        /// path to the overlay CSV (or .csv.gz) file
+        #[arg(long)]
+        overlay_file: String,
+        /// name of the id column in the overlay CSV, used to create the output filepath
+        /// for each partitioned dataset
+        #[arg(long, default_value_t = String::from("GEOID"))]
+        id_column: String,
+        /// column name for the geometry x value in the overlay CSV (do not combine with --overlay-geometry-column)
+        #[arg(long)]
+        overlay_xcol: Option<String>,
+        /// column name for the geometry y value in the overlay CSV (do not combine with --overlay-geometry-column)
+        #[arg(long)]
+        overlay_ycol: Option<String>,
+        /// column name for the geometry in the overlay CSV (do not combine with --overlay-xcol/--overlay-ycol)
+        #[arg(long)]
+        overlay_geometry_column: Option<String>,
+        /// geometry format of the value stored at --overlay-geometry-column
+        #[arg(long)]
+        overlay_geometry_format: Option<GeometryFormat>,
+    },
+    /// partition BAMBAM output using polygonal geometries from a shapefile
+    #[command(name = "shapefile")]
+    Shapefile {
+        #[command(flatten)]
+        common: CommonOverlayArgs,
+        /// path to the overlay shapefile
+        #[arg(long)]
+        overlay_file: String,
+        /// name of the id field in the shapefile, used to create the output filepath
+        /// for each partitioned dataset. values will be re-encoded for the filesystem,
+        /// removing values such as forward slashes that could have unintended effects.
+        #[arg(long, default_value_t = String::from("GEOID"))]
+        id_field: String,
+    },
+    /// partition BAMBAM output using TIGER/Lines geometries fetched via bamcensus for the given GEOIDs
+    #[command(name = "tiger-lines")]
+    TigerLines {
+        #[command(flatten)]
+        common: CommonOverlayArgs,
+        /// GEOIDs to fetch from TIGER/Lines (comma-delimited and/or repeatable)
+        #[arg(long, value_delimiter = ',', required = true)]
+        geoids: Vec<String>,
+        /// optional TIGER/Lines vintage year (defaults to 2024)
+        #[arg(long)]
+        year: Option<u64>,
+    },
+}
+
+impl OverlayCommand {
+    fn common(&self) -> &CommonOverlayArgs {
+        match self {
+            Self::Csv { common, .. }
+            | Self::Shapefile { common, .. }
+            | Self::TigerLines { common, .. } => common,
+        }
+    }
+
+    fn into_overlay_source(&self) -> Result<OverlaySource, String> {
+        match self {
+            Self::Csv {
+                overlay_file,
+                id_column,
+                overlay_xcol,
+                overlay_ycol,
+                overlay_geometry_column,
+                overlay_geometry_format,
+                ..
+            } => {
+                let geometry_column = GeometryColumnType::new(
+                    overlay_xcol.as_ref(),
+                    overlay_ycol.as_ref(),
+                    overlay_geometry_column.as_ref(),
+                    overlay_geometry_format.as_ref(),
+                )?;
+                Ok(OverlaySource::Csv {
+                    file: overlay_file.clone(),
+                    geometry_column,
+                    id_column: id_column.clone(),
+                })
+            }
+            Self::Shapefile {
+                overlay_file,
+                id_field,
+                ..
+            } => Ok(OverlaySource::Shapefile {
+                file: overlay_file.clone(),
+                id_field: id_field.clone(),
+            }),
+            Self::TigerLines { geoids, year, .. } => Ok(OverlaySource::TigerLines {
+                geoids: geoids.clone(),
+                year: *year,
+            }),
+        }
+    }
+
+    pub fn run(&self) -> Result<(), String> {
+        let common = self.common();
+        let col_type = GeometryColumnType::new(
+            common.input_xcol.as_ref(),
+            common.input_ycol.as_ref(),
+            common.input_geometry_column.as_ref(),
+            common.input_geometry_format.as_ref(),
+        )?;
+        let overlay_source = self.into_overlay_source()?;
+        let group_by_cols: Vec<String> = common
+            .group_by
+            .as_deref()
+            .map(|s| {
+                s.split(',')
+                    .map(|c| c.trim().to_string())
+                    .filter(|c| !c.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default();
+        overlay::run(
+            &common.bambam_output_filepath,
+            &common.output_directory,
+            &overlay_source,
+            &col_type,
+            &common.how,
+            &group_by_cols,
+            common.verbose,
+        )
+    }
+}
+
 fn main() -> Result<(), String> {
     let args = CliArgs::parse();
     args.app.run()
@@ -938,6 +1029,85 @@ mod tests {
     use geo::LineString;
     use std::{fs, path::Path, str::FromStr};
     use tempfile::tempdir;
+
+    #[test]
+    fn test_overlay_cli_subcommands_parse() {
+        let csv_args = CliArgs::try_parse_from([
+            "bambam_util",
+            "overlay",
+            "csv",
+            "bambam.csv",
+            "out_dir",
+            "--input-xcol",
+            "x",
+            "--input-ycol",
+            "y",
+            "--overlay-file",
+            "tracts.csv",
+            "--overlay-geometry-column",
+            "geometry",
+            "--overlay-geometry-format",
+            "wkt",
+            "--id-column",
+            "geoid",
+        ])
+        .unwrap();
+        match csv_args.app {
+            App::Overlay {
+                command: OverlayCommand::Csv { .. },
+            } => {}
+            _ => panic!("expected Overlay::Csv"),
+        }
+
+        let shp_args = CliArgs::try_parse_from([
+            "bambam_util",
+            "overlay",
+            "shapefile",
+            "bambam.csv",
+            "out_dir",
+            "--input-geometry-column",
+            "geom",
+            "--input-geometry-format",
+            "wkb",
+            "--overlay-file",
+            "tracts.shp",
+            "--id-field",
+            "GEOID",
+        ])
+        .unwrap();
+        match shp_args.app {
+            App::Overlay {
+                command: OverlayCommand::Shapefile { .. },
+            } => {}
+            _ => panic!("expected Overlay::Shapefile"),
+        }
+
+        let tiger_args = CliArgs::try_parse_from([
+            "bambam_util",
+            "overlay",
+            "tiger-lines",
+            "bambam.csv",
+            "out_dir",
+            "--input-xcol",
+            "x",
+            "--input-ycol",
+            "y",
+            "--geoids",
+            "08013,08014",
+            "--year",
+            "2023",
+        ])
+        .unwrap();
+        match tiger_args.app {
+            App::Overlay {
+                command: OverlayCommand::TigerLines { geoids, year, .. },
+            } => {
+                assert_eq!(geoids, vec!["08013", "08014"]);
+                assert_eq!(year, Some(2023));
+            }
+            _ => panic!("expected Overlay::TigerLines"),
+        }
+    }
 
     #[test]
     fn test_modal_metric_cli_with_omf_network_dir() {

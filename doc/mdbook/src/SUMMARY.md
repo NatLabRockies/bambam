@@ -28,3 +28,4 @@
 - [Isochrone Generation](./isochrones.md)
 - [Opportunity Sources and Opportunity Models](./opportunities.md)
 - [Post-Processing Opportunities with the Eval Plugin](./eval_plugin.md)
+- [Spatial Overlay Partitioning](./spatial_overlay.md)
