@@ -1,5 +1,5 @@
 use super::OverlayOperation;
-use crate::app::overlay::{GeometryColumnType, Grouping, OverlaySource};
+use crate::app::overlay::{GeometryColumnType, GeometryFormat, Grouping, OverlaySource};
 use csv::{Reader, StringRecord};
 use geo::Geometry;
 use itertools::Itertools;
@@ -152,7 +152,7 @@ fn spatial_lookup(
     for (idx, row_result) in iter.enumerate() {
         let row = row_result.map_err(|e| format!("cannot read row {idx}: {e}"))?;
         let point = col_type
-            .get_point(&row, headers)
+            .get_geometry(&row, headers)
             .map_err(|e| format!("failure reading geometry from row {idx}: {e}"))?;
         let found = overlay
             .intersection(&point)
@@ -219,7 +219,10 @@ mod tests {
 
         let source = OverlaySource::Csv {
             file: overlay_path.to_string_lossy().into_owned(),
-            geometry_column: "geometry".to_string(),
+            geometry_column: GeometryColumnType::Geometry {
+                col: "geometry".to_string(),
+                format: GeometryFormat::Wkt,
+            },
             id_column: "id".to_string(),
         };
         (data_path.to_string_lossy().into_owned(), source)
@@ -326,7 +329,10 @@ mod tests {
 
         let source = OverlaySource::Csv {
             file: overlay_path.to_string_lossy().into_owned(),
-            geometry_column: "geometry".to_string(),
+            geometry_column: GeometryColumnType::Geometry {
+                col: "geometry".to_string(),
+                format: GeometryFormat::Wkt,
+            },
             id_column: "id".to_string(),
         };
         let out_dir = dir.path().join("out");
@@ -347,5 +353,59 @@ mod tests {
         )
         .unwrap_err();
         assert!(err.contains("collision"));
+    }
+
+    #[test]
+    fn overlay_csv_supports_wkb_and_rejects_point_overlay() {
+        use geozero::ToWkb;
+
+        let dir = tempdir().unwrap();
+        let poly = geo::Polygon::new(
+            geo::LineString::from(vec![
+                (0.0, 0.0),
+                (10.0, 0.0),
+                (10.0, 10.0),
+                (0.0, 10.0),
+                (0.0, 0.0),
+            ]),
+            vec![],
+        );
+        let wkb_hex = hex::encode(
+            geo::Geometry::Polygon(poly)
+                .to_wkb(geozero::CoordDimensions::xy())
+                .unwrap(),
+        );
+
+        let overlay_path = dir.path().join("overlay_wkb.csv");
+        let mut overlay_file = File::create(&overlay_path).unwrap();
+        writeln!(overlay_file, "id,geom_wkb").unwrap();
+        writeln!(overlay_file, "zone1,{wkb_hex}").unwrap();
+
+        let source = OverlaySource::Csv {
+            file: overlay_path.to_string_lossy().into_owned(),
+            geometry_column: GeometryColumnType::Geometry {
+                col: "geom_wkb".to_string(),
+                format: GeometryFormat::Wkb,
+            },
+            id_column: "id".to_string(),
+        };
+        let built = source.build().unwrap();
+        assert_eq!(built.len(), 1);
+        assert_eq!(built[0].1, "zone1");
+
+        // Xy produces points, which must be rejected for overlay polygons
+        let point_overlay_path = dir.path().join("overlay_xy.csv");
+        let mut point_file = File::create(&point_overlay_path).unwrap();
+        writeln!(point_file, "id,x,y").unwrap();
+        writeln!(point_file, "p1,1.0,2.0").unwrap();
+        let bad_source = OverlaySource::Csv {
+            file: point_overlay_path.to_string_lossy().into_owned(),
+            geometry_column: GeometryColumnType::Xy {
+                x: "x".to_string(),
+                y: "y".to_string(),
+            },
+            id_column: "id".to_string(),
+        };
+        assert!(bad_source.build().is_err());
     }
 }

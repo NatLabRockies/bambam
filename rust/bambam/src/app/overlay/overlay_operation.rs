@@ -3,7 +3,7 @@ use std::fmt::Display;
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Deserialize, ValueEnum, Clone, Copy)]
+#[derive(Serialize, Deserialize, ValueEnum, Clone, Copy, Debug)]
 #[serde(rename_all = "snake_case")]
 pub enum OverlayOperation {
     Intersection,
