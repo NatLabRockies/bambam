@@ -40,9 +40,7 @@ impl OverlaySource {
                 id_column,
             } => read_overlay_csv(file, geometry_column, id_column),
             OverlaySource::Shapefile { file, id_field } => read_overlay_shapefile(file, id_field),
-            OverlaySource::TigerLines { geoids, year } => {
-                read_overlay_tiger_lines(geoids, *year)
-            }
+            OverlaySource::TigerLines { geoids, year } => read_overlay_tiger_lines(geoids, *year),
         }
     }
 }
@@ -178,12 +176,12 @@ fn validate_polygonal(geometry: &Geometry, context: &str) -> Result<(), String> 
         Geometry::Polygon(_) | Geometry::MultiPolygon(_) => Ok(()),
         Geometry::Point(_) => Err(format!("unexpected Point geometry type for {context}")),
         Geometry::Line(_) => Err(format!("unexpected Line geometry type for {context}")),
-        Geometry::LineString(_) => Err(format!(
-            "unexpected LineString geometry type for {context}"
-        )),
-        Geometry::MultiPoint(_) => Err(format!(
-            "unexpected MultiPoint geometry type for {context}"
-        )),
+        Geometry::LineString(_) => {
+            Err(format!("unexpected LineString geometry type for {context}"))
+        }
+        Geometry::MultiPoint(_) => {
+            Err(format!("unexpected MultiPoint geometry type for {context}"))
+        }
         Geometry::MultiLineString(_) => Err(format!(
             "unexpected MultiLineString geometry type for {context}"
         )),
