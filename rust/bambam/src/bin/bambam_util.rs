@@ -853,22 +853,22 @@ pub struct CommonOverlayArgs {
     pub bambam_output_filepath: String,
     /// file path to write the result dataset
     pub output_directory: String,
-    /// used for specifying column name for the geometry x value. do not combine with
-    /// geomcol argument.
+    /// used for specifying column name for the geometry x value in the input BAMBAM file.
+    /// do not combine with --input-geometry-column.
     #[arg(long)]
-    pub xcol: Option<String>,
-    /// used for specifying column name for the geometry y value. do not combine with
-    /// geomcol argument.
+    pub input_xcol: Option<String>,
+    /// used for specifying column name for the geometry y value in the input BAMBAM file.
+    /// do not combine with --input-geometry-column.
     #[arg(long)]
-    pub ycol: Option<String>,
-    /// used for specifying column name for the geometry. do not combine with xcol or
-    /// ycol arguments.
+    pub input_ycol: Option<String>,
+    /// used for specifying column name for the geometry in the input BAMBAM file.
+    /// do not combine with --input-xcol or --input-ycol.
     #[arg(long)]
-    pub geomcol: Option<String>,
-    /// used for specifying the geometry type of the value stored at geomcol do not combine
-    /// with xcol or ycol arguments.
+    pub input_geometry_column: Option<String>,
+    /// used for specifying the geometry format of the value stored at --input-geometry-column.
+    /// do not combine with --input-xcol or --input-ycol.
     #[arg(long)]
-    pub geomfmt: Option<GeometryFormat>,
+    pub input_geometry_format: Option<GeometryFormat>,
     /// overlay method to apply
     #[arg(long, default_value_t = OverlayOperation::Intersection)]
     pub how: OverlayOperation,
@@ -895,18 +895,18 @@ pub enum OverlayCommand {
         /// for each partitioned dataset
         #[arg(long, default_value_t = String::from("GEOID"))]
         id_column: String,
-        /// column name for the geometry x value in the overlay CSV (do not combine with --overlay-geomcol)
+        /// column name for the geometry x value in the overlay CSV (do not combine with --overlay-geometry-column)
         #[arg(long)]
         overlay_xcol: Option<String>,
-        /// column name for the geometry y value in the overlay CSV (do not combine with --overlay-geomcol)
+        /// column name for the geometry y value in the overlay CSV (do not combine with --overlay-geometry-column)
         #[arg(long)]
         overlay_ycol: Option<String>,
         /// column name for the geometry in the overlay CSV (do not combine with --overlay-xcol/--overlay-ycol)
         #[arg(long)]
-        overlay_geomcol: Option<String>,
-        /// geometry format of the value stored at --overlay-geomcol
+        overlay_geometry_column: Option<String>,
+        /// geometry format of the value stored at --overlay-geometry-column
         #[arg(long)]
-        overlay_geomfmt: Option<GeometryFormat>,
+        overlay_geometry_format: Option<GeometryFormat>,
     },
     /// partition BAMBAM output using polygonal geometries from a shapefile
     #[command(name = "shapefile")]
@@ -952,15 +952,15 @@ impl OverlayCommand {
                 id_column,
                 overlay_xcol,
                 overlay_ycol,
-                overlay_geomcol,
-                overlay_geomfmt,
+                overlay_geometry_column,
+                overlay_geometry_format,
                 ..
             } => {
                 let geometry_column = GeometryColumnType::new(
                     overlay_xcol.as_ref(),
                     overlay_ycol.as_ref(),
-                    overlay_geomcol.as_ref(),
-                    overlay_geomfmt.as_ref(),
+                    overlay_geometry_column.as_ref(),
+                    overlay_geometry_format.as_ref(),
                 )?;
                 Ok(OverlaySource::Csv {
                     file: overlay_file.clone(),
@@ -986,10 +986,10 @@ impl OverlayCommand {
     pub fn run(&self) -> Result<(), String> {
         let common = self.common();
         let col_type = GeometryColumnType::new(
-            common.xcol.as_ref(),
-            common.ycol.as_ref(),
-            common.geomcol.as_ref(),
-            common.geomfmt.as_ref(),
+            common.input_xcol.as_ref(),
+            common.input_ycol.as_ref(),
+            common.input_geometry_column.as_ref(),
+            common.input_geometry_format.as_ref(),
         )?;
         let overlay_source = self.into_overlay_source()?;
         let group_by_cols: Vec<String> = common
@@ -1038,15 +1038,15 @@ mod tests {
             "csv",
             "bambam.csv",
             "out_dir",
-            "--xcol",
+            "--input-xcol",
             "x",
-            "--ycol",
+            "--input-ycol",
             "y",
             "--overlay-file",
             "tracts.csv",
-            "--overlay-geomcol",
+            "--overlay-geometry-column",
             "geometry",
-            "--overlay-geomfmt",
+            "--overlay-geometry-format",
             "wkt",
             "--id-column",
             "geoid",
@@ -1065,9 +1065,9 @@ mod tests {
             "shapefile",
             "bambam.csv",
             "out_dir",
-            "--geomcol",
+            "--input-geometry-column",
             "geom",
-            "--geomfmt",
+            "--input-geometry-format",
             "wkb",
             "--overlay-file",
             "tracts.shp",
@@ -1088,9 +1088,9 @@ mod tests {
             "tiger-lines",
             "bambam.csv",
             "out_dir",
-            "--xcol",
+            "--input-xcol",
             "x",
-            "--ycol",
+            "--input-ycol",
             "y",
             "--geoids",
             "08013,08014",
